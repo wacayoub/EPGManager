@@ -1,8 +1,8 @@
 [
   {
     "source": "osn",
-    "checked_utc": "2026-11-29T09:33:44.250396+00:00",
-    "feed_sha256": "7820589076ccafe159caede4e4b6199230201d23c8adddd6f2de824e97c52e44",
+    "checked_utc": "2026-11-30T10:42:04.878682+00:00",
+    "feed_sha256": "b88b53d5adcddc4a4853b55ccbc12cd43e8e7f637ca42db39d612419c80c2b28",
     "status": "DEGRADED",
     "last_attempt_kept_lkg": false,
     "channels": 100,
@@ -34,17 +34,23 @@
       "OSNMoviesFamily.ae@SD"
     ],
     "suspected_placeholder_channels": [],
-    "channels_with_overlapping_programmes": {},
-    "future_programmes_overlapping_previous": 0,
+    "channels_with_overlapping_programmes": {
+      "DMC.eg@SD": 6,
+      "DubaiTV.ae@SD": 6,
+      "osn.9993": 1
+    },
+    "future_programmes_overlapping_previous": 13,
     "viewer_reported_recurring_channels": [],
     "viewer_reported_recurring_programmes": 0,
     "smart_estimated_channels": [],
     "smart_estimated_programmes": 0,
     "automatic_fallback_channels": [],
     "automatic_fallback_programmes": 0,
-    "remaining_max_hours": 170.52,
+    "remaining_max_hours": 181.3,
     "channels_with_less_than_24h": [
       "ANC.ph",
+      "AlArabyTV.qa@SD",
+      "AlArabyTV2.qa@SD",
       "AlSafwa.ae@SD",
       "AlYawm.ae@SD",
       "AlfaSeries.ae@SD",
@@ -62,16 +68,12 @@
       "MyxMiddleEast.ph",
       "OSNMoviesComedy.ae@SD",
       "OSNMoviesFamily.ae@SD",
-      "OSNeClutchAccess",
-      "OSNeClutchLIVE",
-      "OSNeClutchLIVE2",
       "osn.319",
       "osn.4517",
       "osn.4522",
       "osn.5677",
       "osn.5678",
-      "osn.5679",
-      "osn.9816"
+      "osn.5679"
     ],
     "action_success_does_not_certify_guide_quality": true
   }
