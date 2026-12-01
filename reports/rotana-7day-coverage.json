@@ -1,27 +1,31 @@
 {
-  "checked_utc": "2026-11-30T14:37:46.622311+00:00",
+  "checked_utc": "2026-12-01T21:59:35.628087+00:00",
   "source": "rotana",
   "scope": "actual final published bytes; 7 days requested where available",
   "requested_hours": 168,
-  "feed_sha256": "55021c2499070656254664b745468057d3f1f4bdf6181e1764f3cc239d426b30",
+  "feed_sha256": "99399f136051effd8bd29cb6797e52254a1c36e1cf30ca7bd6cf23a7bda95ed3",
   "channels": 9,
-  "channels_with_future_epg": 7,
+  "channels_with_future_epg": 8,
   "channels_with_continuous_168h": 6,
-  "latest_stop_utc": "2026-12-07T16:00:00+00:00",
+  "latest_stop_utc": "2026-12-08T23:30:00+00:00",
   "receiver_release_status": "NO_GO",
   "ids": [
     {
       "id": "AlResalah.sa@SD",
-      "programmes_in_requested_window": 0,
-      "source_programmes": 0,
+      "programmes_in_requested_window": 127,
+      "source_programmes": 127,
       "viewer_reported_programmes": 0,
       "automatic_fallback_programmes": 0,
       "smart_estimated_programmes": 0,
-      "programmes_by_start_date_local": {},
-      "last_stop_utc": null,
-      "remaining_max_hours": 0,
-      "uncovered_minutes_in_168h": 10080.0,
-      "status": "NO_FUTURE_EPG"
+      "programmes_by_start_date_local": {
+        "2026-12-01": 6,
+        "2026-12-02": 63,
+        "2026-12-03": 58
+      },
+      "last_stop_utc": "2026-12-03T22:00:00+00:00",
+      "remaining_max_hours": 48.01,
+      "uncovered_minutes_in_168h": 7199.59,
+      "status": "PARTIAL_REQUESTED_WINDOW"
     },
     {
       "id": "LBC.sa@SD",
@@ -31,17 +35,17 @@
       "automatic_fallback_programmes": 0,
       "smart_estimated_programmes": 0,
       "programmes_by_start_date_local": {
-        "2026-11-30": 8,
-        "2026-12-01": 21,
+        "2026-12-01": 3,
         "2026-12-02": 21,
         "2026-12-03": 21,
         "2026-12-04": 20,
         "2026-12-05": 18,
         "2026-12-06": 19,
-        "2026-12-07": 14
+        "2026-12-07": 21,
+        "2026-12-08": 19
       },
-      "last_stop_utc": "2026-12-07T16:00:00+00:00",
-      "remaining_max_hours": 169.37,
+      "last_stop_utc": "2026-12-08T22:00:00+00:00",
+      "remaining_max_hours": 168.01,
       "uncovered_minutes_in_168h": 0.0,
       "status": "FULL_REQUESTED_WINDOW"
     },
@@ -53,17 +57,17 @@
       "automatic_fallback_programmes": 0,
       "smart_estimated_programmes": 0,
       "programmes_by_start_date_local": {
-        "2026-11-30": 7,
-        "2026-12-01": 13,
+        "2026-12-01": 2,
         "2026-12-02": 12,
         "2026-12-03": 13,
         "2026-12-04": 13,
         "2026-12-05": 13,
         "2026-12-06": 13,
-        "2026-12-07": 7
+        "2026-12-07": 13,
+        "2026-12-08": 12
       },
-      "last_stop_utc": "2026-12-07T15:00:00+00:00",
-      "remaining_max_hours": 168.37,
+      "last_stop_utc": "2026-12-08T23:00:00+00:00",
+      "remaining_max_hours": 169.01,
       "uncovered_minutes_in_168h": 0.0,
       "status": "FULL_REQUESTED_WINDOW"
     },
@@ -75,17 +79,17 @@
       "automatic_fallback_programmes": 0,
       "smart_estimated_programmes": 0,
       "programmes_by_start_date_local": {
-        "2026-11-30": 6,
-        "2026-12-01": 13,
+        "2026-12-01": 2,
         "2026-12-02": 12,
         "2026-12-03": 13,
         "2026-12-04": 13,
         "2026-12-05": 13,
         "2026-12-06": 13,
-        "2026-12-07": 8
+        "2026-12-07": 13,
+        "2026-12-08": 12
       },
-      "last_stop_utc": "2026-12-07T16:00:00+00:00",
-      "remaining_max_hours": 169.37,
+      "last_stop_utc": "2026-12-08T23:00:00+00:00",
+      "remaining_max_hours": 169.01,
       "uncovered_minutes_in_168h": 0.0,
       "status": "FULL_REQUESTED_WINDOW"
     },
@@ -97,17 +101,17 @@
       "automatic_fallback_programmes": 0,
       "smart_estimated_programmes": 0,
       "programmes_by_start_date_local": {
-        "2026-11-30": 8,
-        "2026-12-01": 17,
+        "2026-12-01": 2,
         "2026-12-02": 17,
         "2026-12-03": 16,
         "2026-12-04": 16,
         "2026-12-05": 16,
         "2026-12-06": 17,
-        "2026-12-07": 10
+        "2026-12-07": 17,
+        "2026-12-08": 16
       },
-      "last_stop_utc": "2026-12-07T15:00:00+00:00",
-      "remaining_max_hours": 168.37,
+      "last_stop_utc": "2026-12-08T23:30:00+00:00",
+      "remaining_max_hours": 169.51,
       "uncovered_minutes_in_168h": 0.0,
       "status": "FULL_REQUESTED_WINDOW"
     },
@@ -126,24 +130,24 @@
     },
     {
       "id": "RotanaComedy.sa@SD",
-      "programmes_in_requested_window": 77,
-      "source_programmes": 77,
+      "programmes_in_requested_window": 81,
+      "source_programmes": 81,
       "viewer_reported_programmes": 0,
       "automatic_fallback_programmes": 0,
       "smart_estimated_programmes": 0,
       "programmes_by_start_date_local": {
-        "2026-11-30": 6,
-        "2026-12-01": 7,
+        "2026-12-01": 1,
         "2026-12-02": 12,
         "2026-12-03": 12,
         "2026-12-04": 11,
         "2026-12-05": 10,
         "2026-12-06": 12,
-        "2026-12-07": 7
+        "2026-12-07": 12,
+        "2026-12-08": 11
       },
-      "last_stop_utc": "2026-12-07T15:00:00+00:00",
-      "remaining_max_hours": 168.37,
-      "uncovered_minutes_in_168h": 659.0,
+      "last_stop_utc": "2026-12-08T23:00:00+00:00",
+      "remaining_max_hours": 169.01,
+      "uncovered_minutes_in_168h": 60.41,
       "status": "PARTIAL_REQUESTED_WINDOW"
     },
     {
@@ -154,39 +158,39 @@
       "automatic_fallback_programmes": 0,
       "smart_estimated_programmes": 0,
       "programmes_by_start_date_local": {
-        "2026-11-30": 10,
-        "2026-12-01": 24,
+        "2026-12-01": 3,
         "2026-12-02": 24,
         "2026-12-03": 24,
         "2026-12-04": 24,
         "2026-12-05": 24,
         "2026-12-06": 24,
-        "2026-12-07": 15
+        "2026-12-07": 24,
+        "2026-12-08": 22
       },
-      "last_stop_utc": "2026-12-07T15:00:00+00:00",
-      "remaining_max_hours": 168.37,
+      "last_stop_utc": "2026-12-08T22:00:00+00:00",
+      "remaining_max_hours": 168.01,
       "uncovered_minutes_in_168h": 0.0,
       "status": "FULL_REQUESTED_WINDOW"
     },
     {
       "id": "RotanaKhalijia.sa@SD",
-      "programmes_in_requested_window": 184,
-      "source_programmes": 184,
+      "programmes_in_requested_window": 183,
+      "source_programmes": 183,
       "viewer_reported_programmes": 0,
       "automatic_fallback_programmes": 0,
       "smart_estimated_programmes": 0,
       "programmes_by_start_date_local": {
-        "2026-11-30": 14,
-        "2026-12-01": 28,
+        "2026-12-01": 4,
         "2026-12-02": 28,
         "2026-12-03": 26,
         "2026-12-04": 26,
         "2026-12-05": 25,
         "2026-12-06": 23,
-        "2026-12-07": 14
+        "2026-12-07": 25,
+        "2026-12-08": 26
       },
-      "last_stop_utc": "2026-12-07T15:00:00+00:00",
-      "remaining_max_hours": 168.37,
+      "last_stop_utc": "2026-12-08T22:00:00+00:00",
+      "remaining_max_hours": 168.01,
       "uncovered_minutes_in_168h": 0.0,
       "status": "FULL_REQUESTED_WINDOW"
     }
