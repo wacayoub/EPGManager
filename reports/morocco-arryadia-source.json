@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-02T04:19:37.567701+00:00",
+  "checked_utc": "2026-12-03T08:57:09.926606+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -63,15 +63,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-02",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-03",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261202/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -101,9 +97,13 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261209/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261210/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
-      "fixture_count": 4
+      "fixture_count": 5
     },
     "botola_matches_added": [
       {
@@ -133,6 +133,13 @@
         "kickoff_utc": "2026-12-06T20:00:00+00:00",
         "broadcast_channel_confirmed": false,
         "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1922384",
+        "title": "RS Berkane vs FAR Rabat - Botola Pro",
+        "kickoff_utc": "2026-12-09T20:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
       }
     ],
     "simultaneous_matches_not_assigned": [],
@@ -148,11 +155,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 54,
+  "smart_estimated_events": 55,
   "requested_window_hours": 168,
-  "output_events": 392,
+  "output_events": 393,
   "channel_counts": {
-    "Arryadia_HD": 54,
+    "Arryadia_HD": 55,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
