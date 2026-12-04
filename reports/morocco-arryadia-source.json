@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-03T08:57:09.926606+00:00",
+  "checked_utc": "2026-12-04T15:51:46.600790+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -63,15 +63,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-03",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-04",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261203/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -100,6 +96,10 @@
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261210/0?countryCode=MA&locale=en",
+          "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261211/0?countryCode=MA&locale=en",
           "http_status": 200
         }
       ],
@@ -143,7 +143,7 @@
       }
     ],
     "simultaneous_matches_not_assigned": [],
-    "smart_recurring_programmes": 50,
+    "smart_recurring_programmes": 49,
     "official_broadcast_claim": false
   },
   "status": "ESTIMATED_SCHEDULE_WITHOUT_CURRENT_OFFICIAL_GRID",
@@ -155,11 +155,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 55,
+  "smart_estimated_events": 54,
   "requested_window_hours": 168,
-  "output_events": 393,
+  "output_events": 392,
   "channel_counts": {
-    "Arryadia_HD": 55,
+    "Arryadia_HD": 54,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
