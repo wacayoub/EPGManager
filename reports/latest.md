@@ -1,8 +1,8 @@
 # EPG Source ID Monitoring
 
-Generated: 2026-12-05T17:29:25.374473+00:00
+Generated: 2026-12-06T17:27:12.489238+00:00
 
-Total monitored IDs: **3648**
+Total monitored IDs: **3640**
 
 | Status | IDs |
 |---|---:|
@@ -12,28 +12,28 @@ Total monitored IDs: **3648**
 | DUPLICATE | 227 |
 | DUPLICATE_WINNER | 406 |
 | INVALID_SOURCE | 335 |
-| NO_EPG | 114 |
-| OK | 1053 |
+| NO_EPG | 125 |
+| OK | 1034 |
 | QUARANTINE | 933 |
 
 ## Direct feeds
 
 | Feed | IDs | Programmes | Dup IDs | Dup programmes | Invalid times | Zero EPG |
 |---|---:|---:|---:|---:|---:|---:|
-| aljazeera.xml.gz | 5 | 488 | 0 | 0 | 0 | 3 |
+| aljazeera.xml.gz | 5 | 450 | 0 | 0 | 0 | 3 |
 | alkass.xml.gz | 8 | 242 | 0 | 0 | 0 | 0 |
-| bein.xml.gz | 68 | 6323 | 0 | 0 | 0 | 1 |
-| dubaiplus.xml.gz | 9 | 570 | 0 | 0 | 0 | 0 |
-| elcinema.xml.gz | 97 | 5708 | 0 | 0 | 0 | 5 |
-| mena.xml.gz | 508 | 79091 | 0 | 0 | 30 | 52 |
-| morocco.xml.gz | 16 | 1878 | 0 | 0 | 0 | 0 |
-| osn.xml.gz | 100 | 19936 | 0 | 0 | 0 | 24 |
-| rotana.xml.gz | 9 | 965 | 0 | 0 | 0 | 1 |
-| shahid.xml.gz | 71 | 12511 | 0 | 0 | 0 | 0 |
-| sport24.xml.gz | 9 | 123 | 0 | 0 | 0 | 3 |
-| starzplay.xml.gz | 112 | 22641 | 0 | 0 | 0 | 2 |
-| stctv.xml.gz | 149 | 23709 | 0 | 0 | 0 | 23 |
-| tabie.xml.gz | 4 | 678 | 0 | 0 | 88 | 0 |
-| tunisiatv.xml.gz | 2 | 37 | 0 | 0 | 0 | 0 |
+| bein.xml.gz | 68 | 6326 | 0 | 0 | 0 | 1 |
+| dubaiplus.xml.gz | 9 | 523 | 0 | 0 | 0 | 0 |
+| elcinema.xml.gz | 97 | 5453 | 0 | 0 | 0 | 13 |
+| mena.xml.gz | 505 | 77709 | 0 | 0 | 0 | 56 |
+| morocco.xml.gz | 16 | 1805 | 0 | 0 | 0 | 0 |
+| osn.xml.gz | 100 | 19519 | 0 | 0 | 0 | 24 |
+| rotana.xml.gz | 9 | 939 | 0 | 0 | 0 | 1 |
+| shahid.xml.gz | 71 | 12269 | 0 | 0 | 0 | 0 |
+| sport24.xml.gz | 9 | 71 | 0 | 0 | 0 | 2 |
+| starzplay.xml.gz | 109 | 22517 | 0 | 0 | 0 | 2 |
+| stctv.xml.gz | 149 | 23180 | 0 | 0 | 0 | 23 |
+| tabie.xml.gz | 2 | 42 | 0 | 0 | 0 | 0 |
+| tunisiatv.xml.gz | 2 | 36 | 0 | 0 | 0 | 0 |
 
 Interactive/filterable page: reports/epg-source-id-monitoring.html
