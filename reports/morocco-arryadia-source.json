@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-06T16:19:40.570568+00:00",
+  "checked_utc": "2026-12-07T20:42:47.615473+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -63,15 +63,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-06",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-07",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261206/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -101,32 +97,15 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261213/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261214/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
-      "fixture_count": 10
+      "fixture_count": 9
     },
     "botola_matches_added": [
-      {
-        "fixture_id": "ls:1922388",
-        "title": "Renaissance Zemamra vs Wydad - Botola Pro",
-        "kickoff_utc": "2026-12-06T16:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
-      {
-        "fixture_id": "ls:1922389",
-        "title": "MAT Tétouan vs Union Touarga - Botola Pro",
-        "kickoff_utc": "2026-12-06T18:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
-      {
-        "fixture_id": "ls:1922390",
-        "title": "FUS Rabat vs Ittihad Tanger - Botola Pro",
-        "kickoff_utc": "2026-12-06T20:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
       {
         "fixture_id": "ls:1922384",
         "title": "RS Berkane vs FAR Rabat - Botola Pro",
@@ -175,6 +154,20 @@
         "kickoff_utc": "2026-12-13T16:00:00+00:00",
         "broadcast_channel_confirmed": false,
         "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1922393",
+        "title": "Wydad vs MAS Fès - Botola Pro",
+        "kickoff_utc": "2026-12-13T18:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1922392",
+        "title": "Union Touarga vs FAR Rabat - Botola Pro",
+        "kickoff_utc": "2026-12-13T20:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
       }
     ],
     "simultaneous_matches_not_assigned": [],
@@ -190,11 +183,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 59,
+  "smart_estimated_events": 58,
   "requested_window_hours": 168,
-  "output_events": 397,
+  "output_events": 396,
   "channel_counts": {
-    "Arryadia_HD": 59,
+    "Arryadia_HD": 58,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
