@@ -1,0 +1,15 @@
+EPGManager rc89 - home screen redesign
+=======================================
+- Home opens at once: receiver channel totals are read in the background and
+  the official-map counts are cached on disk (/etc/enigma2/epgmanager_official_counts.json).
+  The first home screen of a GUI session used to freeze about 7 s on a Vu+ Zero 4K.
+- Bigger text for TV viewing distance; 4 clear tiles instead of 7:
+  GUIDE COVERAGE, CHANNELS WITH EPG, LAST IMPORT, NEXT IMPORT (local time + countdown).
+- Removed confusing numbers from the home screen (UNRESOLVED feed IDs, duplicate NO EPG tile).
+- One plain status line at the top ("All sources online", "1 feed out of date", ...).
+- Source cards: GOOD / PARTIAL (<90 % coverage) / OLD FEED / OFFLINE. A few
+  channels without a guide upstream no longer turn every card into WARNING.
+- New TOOLS tab (key 4 or INFO): import now, import progress, system check,
+  channels without a guide, duplicate IDs, online update, logs.
+- Keys 1-5 open the tabs; MENU opens Settings.
+- Package no longer ships 70 old changelog files.
