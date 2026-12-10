@@ -1,0 +1,16 @@
+EPGManager rc90 - URL Repair Agent
+==================================
+- New Tools > "Repair broken source addresses (agent)".
+  The agent checks every source address (the first 64 KB must really be
+  XMLTV), puts working mirrors first and finds the new address of moved
+  files: shared GitHub fix list, address variants (https/http, .gz/.xz/.xml,
+  "turkey1" -> "turkey"), then the provider's own file list (OpenEPG guides
+  page, EPGShare folder, Rytec mirrors) ranked by name similarity.
+- When OpenEPG merged several files into one (Turkey 1-5 -> turkey.xml.gz,
+  France 1-3 -> france.xml.gz), the old sources point to the working one and
+  a selected old source is switched to it (backup of the selection is kept).
+- Runs by itself on the selected sources after every scheduled import.
+- Repairs are stored in /etc/enigma2/epgmanager_url_repairs.json; "Undo all
+  repairs" restores the original catalogue. Nothing leaves the receiver.
+- Found on 10 Dec 2026: all 10 OpenEPG sources dead (404), Poland mirrors
+  topolowa4 / vuplus-community dead, Rytec wanwizard mirror 403.
