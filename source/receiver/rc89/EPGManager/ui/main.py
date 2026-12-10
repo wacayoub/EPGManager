@@ -190,7 +190,7 @@ class EPGManagerMainScreen(Screen):
         ("Shahid / MBC", "MBC • Al Arabiya • Al Hadath", ("ext_epgscrapers_shahid",)),
         ("Rotana / STC", "Rotana • STC TV • STARZPLAY",
          ("ext_epgscrapers_rotana", "ext_epgscrapers_stctv", "ext_epgscrapers_starzplay")),
-        ("System health", "Time zone • mappings • duplicates", ()),
+        ("Import & system", "Last import • time zone • duplicates", ()),
     )
     _REFRESH_MS = 1500
 
@@ -364,7 +364,14 @@ class EPGManagerMainScreen(Screen):
             stamp = float(receipt.get("timestamp") or 0)
             if stamp <= 0:
                 return "Time unknown"
-            return "progs • " + time.strftime("%d/%m %H:%M", time.localtime(stamp))
+            day = time.localtime(stamp)[:3]
+            if day == time.localtime()[:3]:
+                when = "today"
+            elif day == time.localtime(time.time() - 86400)[:3]:
+                when = "yesterday"
+            else:
+                when = time.strftime("%d/%m", time.localtime(stamp))
+            return "programmes • %s %s" % (when, time.strftime("%H:%M", time.localtime(stamp)))
         except (TypeError, ValueError, OverflowError, OSError):
             return "Time unknown"
 
@@ -412,18 +419,21 @@ class EPGManagerMainScreen(Screen):
         return "PARTIAL", "partial"
 
     @staticmethod
-    def _headline(running, failed, kinds):
-        """One plain sentence for the top of the screen: (text, kind)."""
+    def _headline(running, failed, kinds, names=None):
+        """One plain sentence for the top of the screen: (text, kind).
+        ``names`` (same order as ``kinds``) lets a single problem be named."""
+        names = list(names or [])
         if running:
             return "● Working...", "partial"
         if failed:
             return "● Last run failed — see Tools > Logs", "bad"
-        bad = kinds.count("bad")
-        old = kinds.count("old")
-        if bad:
-            return "● %d source%s offline" % (bad, "" if bad == 1 else "s"), "bad"
-        if old:
-            return "● %d feed%s out of date" % (old, "" if old == 1 else "s"), "old"
+        for kind, many, one in (("bad", "● %d sources offline", "● %s is offline"),
+                                ("old", "● %d feeds out of date", "● %s feed is out of date")):
+            hits = [i for i, k in enumerate(kinds) if k == kind]
+            if len(hits) == 1 and hits[0] < len(names):
+                return one % names[hits[0]], kind
+            if hits:
+                return (many % len(hits)) if len(hits) > 1 else ("● 1 %s" % ("source offline" if kind == "bad" else "feed out of date")), kind
         return "● All sources online", "good"
 
     @staticmethod
@@ -501,23 +511,53 @@ class EPGManagerMainScreen(Screen):
         self["card%d_footer" % idx].setText("%s  •  %s programmes" % (age, "{:,}".format(programmes)))
         return kind
 
-    def _health_card(self, sysc, refs, unmapped, tz_label):
-        status = str(sysc.get("status") or "")
-        if status == "PASS":
-            label, kind, progress = "PASS", "good", 100
-        elif status == "WARN":
-            label, kind, progress = "CHECK", "partial", 70
-        elif status:
-            label, kind, progress = status[:9], "old", 30
-        else:
-            label, kind, progress = "NOT RUN", "partial", 0
-        self._set_card(8, label, kind, progress)
+    @staticmethod
+    def _health_state(import_ok, has_import, tz_status, dups):
+        """Badge for the import/system card. Optional System Check WARN rows
+        (no local XML copies...) are not problems, so only real faults count."""
+        if has_import and not import_ok:
+            return "FAILED", "bad"
+        if str(tz_status or "").upper() == "FAIL" or dups:
+            return "CHECK", "partial"
+        if not has_import:
+            return "NO IMPORT", "partial"
+        return "GOOD", "good"
+
+    @staticmethod
+    def _duration(seconds):
+        try:
+            seconds = int(float(seconds))
+        except (TypeError, ValueError):
+            return ""
+        if seconds <= 0:
+            return ""
+        mins, secs = divmod(seconds, 60)
+        return ("%dm %02ds" % (mins, secs)) if mins else ("%ds" % secs)
+
+    def _health_card(self, sysc, imp, tz_label):
+        tz_status = str((sysc.get("timezone") or {}).get("status") or "")
         dups = int(sysc.get("duplicate_owner_refs") or 0)
-        self["card8_left"].setText("Time %s" % tz_label)
-        self["card8_right"].setText("%d shared channel refs" % dups if dups else "No duplicate channel owners")
-        checked = sysc.get("checked") or sysc.get("timestamp") or 0
-        self["card8_footer"].setText(("Checked %s  •  INFO > System check" % self._age(checked)) if checked
-                                     else "Runs after each import  •  INFO > System check")
+        import_ok = not imp or imp.get("ok", True)
+        label, kind = self._health_state(import_ok, bool(imp), tz_status, dups)
+        self._set_card(8, label, kind, {"good": 100, "partial": 60}.get(kind, 15))
+        if not imp:
+            big = "No import yet"
+        elif import_ok:
+            big = "Last import OK"
+        else:
+            big = "Last import failed"
+        self["card8_left"].setText(big)
+        tz_text = "Time zone OK" if tz_status == "PASS" else ("Time zone wrong" if tz_status == "FAIL" else "Time %s" % tz_label)
+        self["card8_right"].setText("%s  •  %s" % (tz_text, ("%d duplicate owners" % dups) if dups else "no duplicates"))
+        if imp:
+            parts = ["%d sources" % int(imp.get("sources") or 0),
+                     "%s channels" % "{:,}".format(int(imp.get("written_services") or 0))]
+            took = self._duration(imp.get("elapsed"))
+            if took:
+                parts.append(took)
+            self["card8_footer"].setText("  •  ".join(parts))
+        else:
+            self["card8_footer"].setText("YELLOW starts the first import")
 
     @staticmethod
     def _tz_label(sysc):
@@ -594,12 +634,13 @@ class EPGManagerMainScreen(Screen):
         for idx, (_title, _sub, ids) in enumerate(self.CARD_DEFS, 1):
             if ids:
                 kinds.append(self._direct_card(idx, ids, rows, checked))
-        self._health_card(sysc, refs, unmapped, self._tz_label(sysc))
+        self._health_card(sysc, imp, self._tz_label(sysc))
 
         live = (live if live is not None else (self.manager.get_cycle_status() if self.manager else {})) or {}
         running = bool(live.get("running"))
         failed = (not import_ok) or (cycle and cycle.get("ok") is False)
-        text, kind = self._headline(running, failed, kinds)
+        names = [title for title, _sub, ids in self.CARD_DEFS if ids]
+        text, kind = self._headline(running, failed, kinds, names)
         self["headline"].setText(text)
         self._set_fg("headline", _STATE_COLORS[kind])
         partial = kinds.count("partial")
@@ -620,8 +661,20 @@ class EPGManagerMainScreen(Screen):
         else:
             self["runtime_state"].setText("● Ready")
             self._set_fg("runtime_state", theme.STATUS_GREEN)
-            self["runtime_detail"].setText("YELLOW imports now  •  GREEN links channels  •  BLUE picks sources")
+            self["runtime_detail"].setText(self._ready_detail(cycle, imp))
             self["runtime_progress"].setValue(100)
+
+    @staticmethod
+    def _ready_detail(cycle, imp):
+        """Bottom line when idle: what the last run skipped, else what it did."""
+        message = str((cycle or {}).get("message") or "")
+        marker = "skipped unavailable:"
+        if marker in message:
+            return "Last run skipped: %s" % message.split(marker, 1)[1].strip()[:90]
+        if imp:
+            failed = int(imp.get("failed_events") or 0)
+            return ("%d programmes could not be imported" % failed) if failed else "Last import finished with no errors"
+        return "Press YELLOW to import the guide now"
 
     # --------------------------------------------------------- navigation
     def _nav_paint(self):

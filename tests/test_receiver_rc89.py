@@ -154,6 +154,43 @@ class OfficialCountsCache(unittest.TestCase):
         self.assertEqual(len(self.calls), 2)
 
 
+class HomeWording(unittest.TestCase):
+    def test_single_problem_is_named(self):
+        head = static_method('_headline')
+        self.assertEqual(head(False, False, ['good', 'old'], ['beIN', 'Rotana / STC']),
+                         ('● Rotana / STC feed is out of date', 'old'))
+        self.assertEqual(head(False, False, ['bad'], ['OSN']), ('● OSN is offline', 'bad'))
+
+    def test_health_ignores_optional_system_check_warnings(self):
+        state = static_method('_health_state')
+        self.assertEqual(state(True, True, 'PASS', 0), ('GOOD', 'good'))
+        self.assertEqual(state(True, True, 'UNKNOWN', 0), ('GOOD', 'good'))
+        self.assertEqual(state(False, True, 'PASS', 0), ('FAILED', 'bad'))
+        self.assertEqual(state(True, True, 'FAIL', 0), ('CHECK', 'partial'))
+        self.assertEqual(state(True, True, 'PASS', 2), ('CHECK', 'partial'))
+        self.assertEqual(state(True, False, '', 0), ('NO IMPORT', 'partial'))
+
+    def test_ready_line(self):
+        ready = static_method('_ready_detail')
+        self.assertEqual(ready({'message': 'EPG import completed; skipped unavailable: Tabie QMC'}, {}),
+                         'Last run skipped: Tabie QMC')
+        self.assertEqual(ready({}, {'failed_events': 0}), 'Last import finished with no errors')
+        self.assertEqual(ready({}, {'failed_events': 12}), '12 programmes could not be imported')
+        self.assertEqual(ready({}, {}), 'Press YELLOW to import the guide now')
+
+    def test_import_note_says_today(self):
+        note = static_method('_import_note')
+        self.assertEqual(note({'timestamp': time.time()})[:len('programmes • today ')], 'programmes • today ')
+        self.assertTrue(note({'timestamp': time.time() - 86400}).startswith('programmes • yesterday '))
+        self.assertEqual(note({}), 'No import yet')
+
+    def test_duration(self):
+        dur = static_method('_duration')
+        self.assertEqual(dur(310.6), '5m 10s')
+        self.assertEqual(dur(42), '42s')
+        self.assertEqual(dur(None), '')
+
+
 class Rc89Package(unittest.TestCase):
     def test_version_strings(self):
         self.assertIn('__version__ = "2026.12.10-rc89"', (PLUGIN / 'version.py').read_text(encoding='utf-8'))
