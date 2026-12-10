@@ -15,9 +15,9 @@ ur = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ur)
 
 XML = b'<?xml version="1.0"?><tv><channel id="a"><display-name>A</display-name></channel><programme/></tv>'
+RAW = 'https://raw.githubusercontent.com/wacayoub/EPGManager/'
 OE = 'https://www.open-epg.com/files/'
-INDEX = ('<a href="/files/turkey.xml.gz">t</a> <a href="https://www.open-epg.com/files/france.xml.gz">f</a>'
-         ' <a href="/files/egypt.xml.gz">e</a> <a href="/files/spain.xml.gz">s</a>').encode()
+LISTING = RAW.replace('raw.githubusercontent.com', 'api.github.com/repos').rstrip('/')
 
 
 class FakeNet(object):
@@ -37,9 +37,14 @@ def feeds(*urls):
                 for u in urls)
 
 
-def openepg(name, url):
-    return {'id': 'ext_openepg_' + name.lower().replace(' ', '_'), 'provider': 'OPENEPG', 'name': name,
-            'url': url, 'urls': [url]}
+def own(name, url):
+    return {'id': 'ext_epgscrapers_' + name, 'provider': 'EPG SCRAPERS', 'name': name.title(),
+            'source_repo': 'wacayoub/EPGManager', 'url': url, 'urls': [url]}
+
+
+def listing(branch, folder, names):
+    url = 'https://api.github.com/repos/wacayoub/EPGManager/contents/%s?ref=%s' % (folder, branch)
+    return url, json.dumps([{'name': n} for n in names]).encode()
 
 
 class Probe(unittest.TestCase):
@@ -54,25 +59,51 @@ class Probe(unittest.TestCase):
                          'not XMLTV')
 
 
+class Scope(unittest.TestCase):
+    def test_only_epg_manager_github_feeds(self):
+        self.assertTrue(ur.is_own(own('osn', RAW + 'main/feeds/osn.xml.gz')))
+        self.assertTrue(ur.is_own({'url': RAW + 'epg-data/morocco.xml.gz'}))
+        self.assertFalse(ur.is_own({'provider': 'OPENEPG', 'url': OE + 'spain1.xml', 'urls': [OE + 'spain1.xml']}))
+        self.assertFalse(ur.is_own({'url': 'https://raw.githubusercontent.com/someone/else/main/x.xml.gz'}))
+
+    def test_third_party_sources_are_never_touched_and_old_repairs_dropped(self):
+        tmp = tempfile.mkdtemp(); path = os.path.join(tmp, 'r.json')
+        ur.save({'repairs': {'ext_openepg_spain': {'urls': [OE + 'spain.xml.gz']}}}, path)
+        dead = {'id': 'ext_openepg_spain', 'provider': 'OPENEPG', 'name': 'Spain', 'url': OE + 'spain1.xml',
+                'urls': [OE + 'spain1.xml']}
+        net = FakeNet(feeds(OE + 'spain.xml.gz'))
+        report = ur.run([dead], [], fetch=net, path=path)
+        self.assertEqual(report['checked'], 0)
+        self.assertEqual(net.calls, [])
+        self.assertEqual(ur.load(path)['repairs'], {})
+        item = dict(dead)
+        self.assertEqual(ur.apply([item], {'repairs': {'ext_openepg_spain': {'urls': [OE + 'x.xml.gz']}}}), 0)
+        self.assertEqual(item['url'], OE + 'spain1.xml')
+
+
 class Candidates(unittest.TestCase):
+    def test_github_doors(self):
+        doors = ur.github_doors(RAW + 'main/feeds/osn.xml.gz')
+        self.assertEqual(doors[:2], ['https://github.com/wacayoub/EPGManager/raw/main/feeds/osn.xml.gz',
+                                     'https://cdn.jsdelivr.net/gh/wacayoub/EPGManager@main/feeds/osn.xml.gz'])
+        self.assertIn(RAW + 'epg-data/feeds/osn.xml.gz', doors)
+        self.assertEqual(ur.github_doors(OE + 'spain.xml'), [])
+
     def test_variants(self):
-        got = ur.variants(OE + 'turkey3.xml.gz')
-        self.assertIn(OE + 'turkey.xml.gz', got)
-        self.assertIn('http://www.open-epg.com/files/turkey3.xml.gz', got)
-        self.assertIn(OE + 'turkey3.xz', got)
-        self.assertNotIn(OE + 'turkey3.xml.gz', got)
+        got = ur.variants(RAW + 'main/feeds/osn2.xml.gz')
+        self.assertIn(RAW + 'main/feeds/osn.xml.gz', got)
+        self.assertIn(RAW + 'main/feeds/osn2.xz', got)
 
     def test_score(self):
-        self.assertEqual(ur.score(OE + 'spain1.xml', OE + 'spain1.xml.gz'), 1.0)
-        self.assertEqual(ur.score(OE + 'turkey4.xml.gz', OE + 'turkey.xml.gz'), 0.9)
-        self.assertGreaterEqual(ur.score(OE + 'egypt_old_v2.xml.gz', OE + 'egypt.xml.gz'), 0.6)
-        self.assertLess(ur.score(OE + 'turkey1.xml.gz', OE + 'france.xml.gz'), 0.6)
+        self.assertEqual(ur.score(RAW + 'main/feeds/osn2.xml.gz', RAW + 'main/feeds/osn.xml.gz'), 0.9)
+        self.assertGreaterEqual(ur.score(RAW + 'main/feeds/stctv_old.xml.gz', RAW + 'main/feeds/stctv.xml.gz'), 0.6)
+        self.assertLess(ur.score(RAW + 'main/feeds/osn.xml.gz', RAW + 'main/feeds/bein.xml.gz'), 0.6)
+        self.assertEqual(ur.score(RAW + 'main/feeds/stc_tv_old.xml.gz', RAW + 'main/feeds/stctv.xml.gz', {'name': 'STC TV'}), 0.7)
 
-    def test_index_links(self):
-        net = FakeNet({'https://www.open-epg.com/app/guides.php': INDEX})
-        links = ur.index_links('https://www.open-epg.com/app/guides.php', net)
-        self.assertIn(OE + 'turkey.xml.gz', links)
-        self.assertIn(OE + 'france.xml.gz', links)
+    def test_listing(self):
+        url, body = listing('main', 'feeds', ['osn.json', 'osn.xml.gz', 'bein.xml.gz'])
+        links = ur.github_listing(RAW + 'main/feeds/x.xml.gz', FakeNet({url: body}))
+        self.assertEqual(links, [RAW + 'main/feeds/osn.xml.gz', RAW + 'main/feeds/bein.xml.gz'])
 
 
 class Agent(unittest.TestCase):
@@ -80,48 +111,45 @@ class Agent(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.path = os.path.join(self.tmp, 'repairs.json')
 
-    def test_openepg_merge_is_repaired_and_selection_switched(self):
-        net = FakeNet(feeds(OE + 'turkey.xml.gz', OE + 'france.xml.gz', OE + 'spain.xml.gz'))
-        net.live['https://www.open-epg.com/app/guides.php'] = INDEX
-        net.live[ur.REMOTE_FIXES_URL] = b'{}'
-        catalogue = [openepg('France', OE + 'france.xml.gz'), openepg('France 1', OE + 'france1.xml.gz'),
-                     openepg('Spain', OE + 'spain1.xml'), openepg('Turkey 1', OE + 'turkey1.xml.gz'),
-                     openepg('Turkey 2', OE + 'turkey2.xml.gz')]
-        report = ur.run(catalogue, ['ext_openepg_turkey_2', 'ext_openepg_france'], fetch=net, path=self.path, workers=1)
+    def test_raw_down_uses_github_mirror(self):
+        jsd = 'https://cdn.jsdelivr.net/gh/wacayoub/EPGManager@main/feeds/osn.xml.gz'
+        net = FakeNet(feeds(jsd)); net.live[ur.REMOTE_FIXES_URL] = b'{}'
+        res = ur.Agent(net).repair(own('osn', RAW + 'main/feeds/osn.xml.gz'))
+        self.assertEqual((res['status'], res['found_by'], res['urls']), ('repaired', 'GitHub mirror', [jsd]))
+
+    def test_renamed_feed_found_in_repository_listing(self):
+        new = RAW + 'main/feeds/stctv.xml.gz'
+        net = FakeNet(feeds(new)); net.live[ur.REMOTE_FIXES_URL] = b'{}'
+        url, body = listing('main', 'feeds', ['stctv.xml.gz', 'osn.xml.gz'])
+        net.live[url] = body
+        res = ur.Agent(net).repair(own('stctv', RAW + 'main/feeds/stc_tv_v1.xml.gz'))
+        self.assertEqual((res['status'], res['found_by'], res['urls']), ('repaired', 'repository file list', [new]))
+
+    def test_merge_and_selection_switch(self):
+        new = RAW + 'main/feeds/gulf.xml.gz'
+        net = FakeNet(feeds(new)); net.live[ur.REMOTE_FIXES_URL] = json.dumps(
+            {'urls': {RAW + 'main/feeds/sport24.xml.gz': new}}).encode()
+        catalogue = [own('gulf', new), own('sport24', RAW + 'main/feeds/sport24.xml.gz')]
+        report = ur.run(catalogue, ['ext_epgscrapers_sport24'], fetch=net, path=self.path, workers=1)
         by = dict((r['id'], r) for r in report['results'])
-        self.assertEqual(by['ext_openepg_france']['status'], 'ok')
-        self.assertEqual(by['ext_openepg_france_1']['replaced_by'], 'ext_openepg_france')
-        self.assertEqual(by['ext_openepg_spain']['urls'], [OE + 'spain.xml.gz'])
-        self.assertEqual(by['ext_openepg_turkey_1']['status'], 'repaired')
-        self.assertEqual(by['ext_openepg_turkey_2']['replaced_by'], 'ext_openepg_turkey_1')
-        self.assertEqual(report['swaps'], {'ext_openepg_turkey_2': 'ext_openepg_turkey_1'})
-
+        self.assertEqual(by['ext_epgscrapers_sport24']['replaced_by'], 'ext_epgscrapers_gulf')
+        self.assertEqual(by['ext_epgscrapers_sport24']['replaced_by_name'], 'Gulf')
+        self.assertEqual(report['swaps'], {'ext_epgscrapers_sport24': 'ext_epgscrapers_gulf'})
         items = [dict(x) for x in catalogue]
-        self.assertEqual(ur.apply(items, ur.load(self.path)), 4)
-        spain = [x for x in items if x['id'] == 'ext_openepg_spain'][0]
-        self.assertEqual(spain['url'], OE + 'spain.xml.gz')
-        self.assertEqual(spain['original_urls'], [OE + 'spain1.xml'])
-        self.assertEqual(ur.undo(self.path), 4)
-        self.assertEqual(ur.apply([dict(x) for x in catalogue], ur.load(self.path)), 0)
+        self.assertEqual(ur.apply(items, ur.load(self.path)), 1)
+        self.assertEqual(items[1]['url'], new)
+        self.assertEqual(items[1]['original_urls'], [RAW + 'main/feeds/sport24.xml.gz'])
+        self.assertEqual(ur.undo(self.path), 1)
 
-    def test_dead_primary_mirror_moves_last(self):
-        good = 'http://www.xmltvepg.nl/azman_basic.xml.xz'
-        item = {'id': 'pl', 'provider': 'AZMAN', 'name': 'Poland',
-                'urls': ['http://www.topolowa4.pl/azman_basic.xml.xz', good]}
-        res = ur.Agent(FakeNet(feeds(good))).repair(item)
-        self.assertEqual(res['status'], 'reordered')
-        self.assertEqual(res['urls'][0], good)
-
-    def test_github_fix_list_is_tried_first(self):
-        new = 'https://new.example/epg/france.xml.gz'
-        net = FakeNet(feeds(new))
-        net.live[ur.REMOTE_FIXES_URL] = json.dumps({'urls': {OE + 'france9.xml.gz': new}}).encode()
-        res = ur.Agent(net).repair(openepg('France 9', OE + 'france9.xml.gz'))
-        self.assertEqual((res['status'], res['found_by'], res['urls']), ('repaired', 'GitHub fix list', [new]))
+    def test_working_feed_is_left_alone(self):
+        url = RAW + 'main/feeds/osn.xml.gz'
+        report = ur.run([own('osn', url)], [], fetch=FakeNet(feeds(url)), path=self.path)
+        self.assertEqual(report['counts'], {'ok': 1})
+        self.assertEqual(ur.load(self.path).get('repairs'), {})
 
     def test_nothing_found_leaves_source_alone(self):
         net = FakeNet({ur.REMOTE_FIXES_URL: b'{}'})
-        report = ur.run([openepg('Mars', OE + 'mars7.xml.gz')], [], fetch=net, path=self.path)
+        report = ur.run([own('mars', RAW + 'main/feeds/mars.xml.gz')], [], fetch=net, path=self.path)
         self.assertEqual(report['results'][0]['status'], 'dead')
         self.assertEqual(ur.load(self.path).get('repairs'), {})
 
@@ -135,9 +163,10 @@ class Wiring(unittest.TestCase):
         main = (PLUGIN / 'ui/main.py').read_text(encoding='utf-8')
         self.assertIn('"url_repair": self.open_url_repair', main)
 
-    def test_shared_fix_list_is_valid(self):
+    def test_shared_fix_list_is_valid_and_own_repo_only(self):
         data = json.loads((ROOT / 'config/url_fixes.json').read_text(encoding='utf-8'))
-        self.assertEqual(data['urls'][OE + 'turkey3.xml.gz'], OE + 'turkey.xml.gz')
+        for old, new in data['urls'].items():
+            self.assertTrue(old.startswith(RAW) and new.startswith(RAW))
 
     def test_package(self):
         self.assertIn('__version__ = "2026.12.10-rc90"', (PLUGIN / 'version.py').read_text(encoding='utf-8'))

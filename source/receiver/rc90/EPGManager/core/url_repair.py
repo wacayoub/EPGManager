@@ -1,19 +1,23 @@
 # -*- coding: utf-8 -*-
 """rc90 URL Repair Agent: find and fix dead EPG source addresses by itself.
 
-For every catalogue source the agent:
+Scope: only the EPG Manager GitHub feeds (repository wacayoub/EPGManager).
+Third-party catalogues (OpenEPG, Rytec, EPGShare...) are never changed.
+
+For every EPG Manager GitHub source the agent:
 
 1. probes each address and keeps only those that really serve XMLTV
    (the first 64 KB are decompressed and must contain ``<tv``);
 2. puts working mirrors first so imports stop waiting on dead ones;
 3. when no address works, searches for the new address in this order:
    a. the curated fix list published on GitHub (shared by all users),
-   b. simple variants (https/http, .gz/.xz/.xml, www, "turkey1" -> "turkey"),
-   c. the provider's own file list (OpenEPG guides page, EPGShare folder,
-      Rytec mirrors), ranked by how close each file name is to the dead one;
-4. if the new address is already another catalogue source (OpenEPG merged
-   "Turkey 1..5" into one "turkey" file), the dead source is marked as
-   replaced and a selected one is swapped for the working source.
+   b. the same file through GitHub's other doors (github.com/raw, jsDelivr
+      CDN) and the repository's other data branches,
+   c. simple variants (.gz/.xz/.xml, "osn2" -> "osn"),
+   d. the repository's own file list (GitHub API), ranked by how close each
+      file name is to the dead one;
+4. if the new address is already another source, the dead source is marked
+   as replaced and a selected one is swapped for the working source.
 
 Everything runs on the receiver with plain rules: no cloud AI service, no
 account and no personal data leave the box. Repairs are stored in
@@ -35,10 +39,10 @@ except ImportError:  # pragma: no cover - old images
 
 try:
     from urllib.request import Request, urlopen
-    from urllib.parse import urljoin, urlsplit
+    from urllib.parse import urlsplit
 except ImportError:  # pragma: no cover - Python 2
     from urllib2 import Request, urlopen
-    from urlparse import urljoin, urlsplit
+    from urlparse import urlsplit
 
 PATH = "/etc/enigma2/epgmanager_url_repairs.json"
 REMOTE_FIXES_URL = "https://raw.githubusercontent.com/wacayoub/EPGManager/main/config/url_fixes.json"
@@ -46,18 +50,59 @@ USER_AGENT = "Mozilla/5.0 (Linux; Enigma2) EPGManager-URL-Repair"
 HEAD_BYTES = 65536
 TIMEOUT = 12
 
-# Where each provider lists its current files.
-PROVIDER_INDEXES = {
-    "OPENEPG": ("https://www.open-epg.com/app/guides.php",),
-    "EPGSHARE": ("https://epgshare01.online/epgshare01/",),
-}
-# Mirror hosts that carry the same file names.
-PROVIDER_MIRRORS = {
-    "RYTEC": ("http://www.xmltvepg.nl/", "http://epg.vuplus-community.net/", "http://rytecepg.wanwizard.eu/"),
-    "AZMAN": ("http://www.xmltvepg.nl/", "http://www.topolowa4.pl/", "http://epg.vuplus-community.net/",
-              "http://rytecepg.wanwizard.eu/"),
-}
-_FEED_RE = re.compile(r"""(?:href|src)\s*=\s*["']([^"'<> ]+\.(?:xml|xml\.gz|gz|xz))["']|(https?://[^\s"'<>]+\.(?:xml|xml\.gz|gz|xz))\b""", re.I)
+OWN_REPO = "wacayoub/EPGManager"
+RAW_PREFIX = "https://raw.githubusercontent.com/%s/" % OWN_REPO
+DATA_BRANCHES = ("main", "epg-data", "mena-data")
+API_LISTING = "https://api.github.com/repos/%s/contents/%%s?ref=%%s" % OWN_REPO
+
+
+def is_own(item):
+    """True for sources published from the EPG Manager GitHub repository."""
+    if str((item or {}).get("source_repo") or "") == OWN_REPO:
+        return True
+    urls = list((item or {}).get("original_urls") or []) + list((item or {}).get("urls") or [(item or {}).get("url")])
+    return any(str(u or "").startswith(RAW_PREFIX) for u in urls)
+
+
+def _raw_parts(url):
+    """('main', 'feeds/osn.xml.gz') for a raw GitHub URL of our repository."""
+    url = str(url or "")
+    if not url.startswith(RAW_PREFIX):
+        return None, None
+    branch, _sep, path = url[len(RAW_PREFIX):].partition("/")
+    return (branch, path) if branch and path else (None, None)
+
+
+def github_doors(url):
+    """Same file through github.com/raw, jsDelivr and the other data branches."""
+    branch, path = _raw_parts(url)
+    if not branch:
+        return []
+    out = ["https://github.com/%s/raw/%s/%s" % (OWN_REPO, branch, path),
+           "https://cdn.jsdelivr.net/gh/%s@%s/%s" % (OWN_REPO, branch, path)]
+    out += [RAW_PREFIX + "%s/%s" % (other, path) for other in DATA_BRANCHES if other != branch]
+    return out
+
+
+def github_listing(url, fetch=None):
+    """Feed files in the same repository folder, as raw URLs (GitHub API)."""
+    branch, path = _raw_parts(url)
+    if not branch:
+        return []
+    folder = path.rsplit("/", 1)[0] if "/" in path else ""
+    status, body = (fetch or _fetch)(API_LISTING % (folder, branch), limit=1024 * 1024)
+    if status not in (200, 206):
+        return []
+    try:
+        rows = json.loads(body.decode("utf-8"))
+    except Exception:
+        return []
+    links = []
+    for row in rows if isinstance(rows, list) else []:
+        name = str((row or {}).get("name") or "")
+        if name.lower().endswith(_EXTS):
+            links.append(RAW_PREFIX + "%s/%s" % (branch, (folder + "/" if folder else "") + name))
+    return links
 _EXTS = (".xml.gz", ".xml.xz", ".xml", ".gz", ".xz")
 
 _LOCK = threading.RLock()
@@ -87,7 +132,7 @@ def apply(sources, data=None):
     count = 0
     for item in sources or []:
         fix = repairs.get(str(item.get("id") or ""))
-        if not fix:
+        if not fix or not is_own(item):
             continue
         urls = [u for u in (fix.get("urls") or []) if u]
         if urls:
@@ -189,19 +234,6 @@ def variants(url):
     return result
 
 
-def index_links(page_url, fetch=None):
-    status, body = (fetch or _fetch)(page_url, limit=1024 * 1024)
-    if status not in (200, 206):
-        return []
-    text = body.decode("utf-8", "ignore")
-    links = []
-    for rel, absolute in _FEED_RE.findall(text):
-        link = absolute or urljoin(page_url, rel)
-        if link not in links:
-            links.append(link)
-    return links
-
-
 def score(dead_url, candidate, item=None):
     """0..1: how likely ``candidate`` is the new home of ``dead_url``."""
     dead = _stem(dead_url)
@@ -214,6 +246,10 @@ def score(dead_url, candidate, item=None):
     cand_plain = re.sub(r"[_-]?\d+$", "", cand)
     if dead_plain and dead_plain == cand_plain:
         return 0.9
+    dead_compact = "".join(_tokens(dead_plain))
+    cand_compact = "".join(_tokens(cand_plain))
+    if len(cand_compact) >= 4 and cand_compact in dead_compact:
+        return 0.7  # "stc_tv_old" -> "stctv"
     wanted = set(_tokens(dead_plain))
     for word in _tokens((item or {}).get("name")) + _tokens((item or {}).get("country_name")):
         if not word.isdigit():
@@ -259,15 +295,10 @@ class Agent(object):
         return self._remote
 
     def provider_candidates(self, item, dead_url):
-        provider = str(item.get("provider") or "").upper()
-        links = []
-        for page in PROVIDER_INDEXES.get(provider, ()):
-            if page not in self._indexes:
-                self._indexes[page] = index_links(page, self.fetch)
-            links.extend(self._indexes[page])
-        name = _name(dead_url)
-        for host in PROVIDER_MIRRORS.get(provider, ()):
-            links.append(urljoin(host, name))
+        key = _raw_parts(dead_url)
+        if key not in self._indexes:
+            self._indexes[key] = github_listing(dead_url, self.fetch)
+        links = self._indexes[key]
         ranked = sorted(((score(dead_url, link, item), link) for link in links), reverse=True)
         return [link for value, link in ranked if value >= 0.6][:6]
 
@@ -289,8 +320,9 @@ class Agent(object):
         for dead_url in urls:
             fixed = self.remote().get(dead_url)
             steps = ([("GitHub fix list", fixed)] if fixed else [])
-            steps += [("address variant", v) for v in variants(dead_url)]
-            steps += [("provider file list", c) for c in self.provider_candidates(item, dead_url)]
+            steps += [("GitHub mirror", d) for d in github_doors(dead_url)]
+            steps += [("address variant", v) for v in variants(dead_url) if v.startswith(RAW_PREFIX)]
+            steps += [("repository file list", c) for c in self.provider_candidates(item, dead_url)]
             for how, cand in steps:
                 if not cand or cand in tried:
                     continue
@@ -328,7 +360,7 @@ def _assign_replacements(results, catalogue):
 def run(sources, selected_ids=None, fetch=None, progress=None, path=PATH, workers=8):
     """Scan ``sources`` (catalogue dicts), store repairs and return a report."""
     agent = Agent(fetch)
-    items = [dict(x) for x in sources or [] if x.get("id") and (x.get("url") or x.get("urls"))]
+    items = [dict(x) for x in sources or [] if x.get("id") and (x.get("url") or x.get("urls")) and is_own(x)]
     results = [None] * len(items)
     lock = threading.Lock()
     counter = [0]
@@ -361,7 +393,9 @@ def run(sources, selected_ids=None, fetch=None, progress=None, path=PATH, worker
     _assign_replacements(results, items)
 
     data = load(path)
-    repairs = data.get("repairs") or {}
+    own_ids = set(x.get("id") for x in sources or [] if is_own(x))
+    other_ids = set(x.get("id") for x in sources or []) - own_ids
+    repairs = dict((k, v) for k, v in (data.get("repairs") or {}).items() if k not in other_ids)
     for res in results:
         sid = res.get("id")
         if res["status"] in ("repaired", "reordered"):

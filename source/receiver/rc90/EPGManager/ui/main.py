@@ -712,7 +712,7 @@ class EPGManagerMainScreen(Screen):
     # rc89: everything that used to hide behind Settings > BLUE in one list.
     TOOLS = (
         ("Import all sources now", "import"),
-        ("Repair broken source addresses (agent)", "url_repair"),
+        ("Repair GitHub feed addresses (agent)", "url_repair"),
         ("Import progress & history", "native_import"),
         ("System check", "system"),
         ("Channels without a guide", "zero"),

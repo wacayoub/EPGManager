@@ -95,10 +95,10 @@ class URLRepairScreen(Screen):
         self["head"] = Label(""); self["footer"] = Label("")
         self["title"] = Label("URL REPAIR AGENT")
         self["summary"] = Label("")
-        self["hint"] = Label("Checks every source address, keeps working mirrors first and finds the new "
-                             "address of moved files. Runs on this receiver; nothing is sent anywhere.")
+        self["hint"] = Label("Checks the EPG Manager GitHub feeds only (other providers are never changed). Finds a working "
+                             "mirror or the new address of a moved file. Runs on this receiver.")
         self["list"] = MenuList([])
-        for color, text in (("red", "Back"), ("green", "Scan & repair all"),
+        for color, text in (("red", "Back"), ("green", "Scan & repair GitHub feeds"),
                             ("yellow", "Selected sources only"), ("blue", "More")):
             self["key_%s_bar" % color] = Label("")
             self["key_%s" % color] = Label(text)
@@ -120,8 +120,8 @@ class URLRepairScreen(Screen):
         elif report:
             self._paint(report, "Last scan %s" % time.strftime("%d/%m %H:%M", time.localtime(report.get("time") or 0)))
         else:
-            self["summary"].setText("Not run yet — press GREEN to scan all sources (about 30 s)")
-            self["list"].setList(["Press GREEN to check every source address now."])
+            self["summary"].setText("Not run yet — press GREEN to check the GitHub feeds (about 10 s)")
+            self["list"].setList(["Press GREEN to check the EPG Manager GitHub feeds now."])
 
     def _start(self, selected_only):
         if not url_repair.start_async(selected_only):
@@ -148,7 +148,7 @@ class URLRepairScreen(Screen):
         self._report = report
         self["summary"].setText("%s  •  %s" % (prefix, report_summary(report)))
         rows = report_rows(report, self._show_ok)
-        self["list"].setList(rows or ["Every source address works. Nothing to fix."])
+        self["list"].setList(rows or ["Every GitHub feed address works. Nothing to fix."])
 
     def _toggle_ok(self):
         self._show_ok = not self._show_ok
