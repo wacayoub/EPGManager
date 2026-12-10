@@ -154,6 +154,51 @@ class Agent(unittest.TestCase):
         self.assertEqual(ur.load(self.path).get('repairs'), {})
 
 
+class DeadIDs(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location('dead_id_agent_rc90', PLUGIN / 'core/dead_id_agent.py')
+        self.d = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.d)
+
+    def e(self, sid, cid, name, health='OK', hours=100, refs=None, locked=False):
+        return {'sid': sid, 'cid': cid, 'name': name, 'health': health, 'hours': hours,
+                'refs': refs or [], 'locked': locked}
+
+    def test_same_id_in_another_feed(self):
+        moves, left = self.d.plan([
+            self.e('stctv', 'BahrainTV.bh@SD', 'Bahrain TV', 'NO_EPG', 0, ['1:0:1:A']),
+            self.e('elcinema', 'BahrainTV.bh@SD', 'البحرين', hours=158),
+            self.e('osn', 'BahrainTV.bh@SD', 'Bahrain TV', hours=30)])
+        self.assertEqual([(m['to_sid'], m['how']) for m in moves], [('elcinema', 'same ID in another feed')])
+        self.assertEqual(left, [])
+
+    def test_renamed_id_same_name(self):
+        moves, _ = self.d.plan([
+            self.e('osn', 'Cinema1.ae@SD', 'Alfa Cinema 1', 'NO_EPG', 0, ['r1']),
+            self.e('osn', 'osn.900', 'Alfa Cinema 1 HD', hours=80)])
+        self.assertEqual((moves[0]['to_cid'], moves[0]['how']), ('osn.900', 'same channel name'))
+
+    def test_safety_rules(self):
+        moves, left = self.d.plan([
+            self.e('osn', 'DiscoveryChannelMiddleEastAfrica.us@SD', 'Alfa Series +2 HD', 'NO_EPG', 0, ['a']),
+            self.e('elcinema', 'DiscoveryChannelMiddleEastAfrica.us@SD', 'Discovery', hours=150),
+            self.e('tabie', 'QatarTelevision.qa@SD', 'Qatar TV', 'NO_EPG', 0, ['b'], locked=True),
+            self.e('elcinema', 'QatarTelevision.qa@SD', 'قطر', hours=70),
+            self.e('rotana', 'RotanaClip.sa@SD', 'Rotana Clip', 'NO_EPG', 0, ['c']),
+            self.e('x', 'RotanaClipNew', 'Rotana Clip', hours=5),
+            self.e('sport24', 'unused.id', 'Unused', 'NO_EPG', 0, [])])
+        self.assertEqual(moves, [])
+        self.assertEqual(sorted(u['why'][:10] for u in left),
+                         ['feed gives', 'manual map', 'no live ID'])
+
+    def test_compact_and_agreement(self):
+        self.assertEqual(self.d.compact('Alfa Al Yawm HD'), self.d.compact('alfa al-yawm'))
+        self.assertEqual(self.d.compact('TV 2'), '')
+        self.assertTrue(self.d.id_agrees('stctv.cac5e490d765', 'AD Sports 1'))
+        self.assertTrue(self.d.id_agrees('QatarTelevision.qa@SD', 'Qatar TV'))
+        self.assertFalse(self.d.id_agrees('DiscoveryChannelMiddleEastAfrica.us@SD', 'Alfa Series +2 HD'))
+
+
 class Wiring(unittest.TestCase):
     def test_hooks(self):
         ext = (PLUGIN / 'core/external_sources.py').read_text(encoding='utf-8')

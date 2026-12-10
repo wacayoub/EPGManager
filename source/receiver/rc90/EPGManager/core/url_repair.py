@@ -423,9 +423,18 @@ def run(sources, selected_ids=None, fetch=None, progress=None, path=PATH, worker
 
 
 def undo(path=PATH):
+    """Forget address repairs and give dead-ID channels back. Returns the count."""
     data = load(path)
     count = len(data.get("repairs") or {})
+    moves = list(data.get("id_moves") or [])
+    if moves:
+        try:
+            from . import dead_id_agent
+            count += dead_id_agent.undo(moves)
+        except Exception:
+            pass
     data["repairs"] = {}
+    data["id_moves"] = []
     save(data, path)
     return count
 
@@ -454,7 +463,26 @@ def run_on_receiver(selected_only=False, progress=None):
             if sid not in new_ids:
                 new_ids.append(sid)
         SourcePreferences().set_selected_catalogue_ids(new_ids, save=True, explicit_choice=True)
+        selected = new_ids
+    report["ids"] = repair_dead_ids(selected)
+    data = load()
+    data["last_report"] = report
+    save(data)
     return report
+
+
+def repair_dead_ids(selected_ids, path=PATH):
+    """Dead-ID step: move receiver channels to a live ID of the same channel."""
+    try:
+        from . import dead_id_agent
+        ids = dead_id_agent.run_on_receiver(selected_ids, apply=True)
+    except Exception as exc:
+        return {"error": str(exc)[:120], "moves": [], "unresolved": []}
+    if ids.get("moves"):
+        data = load(path)
+        data["id_moves"] = (list(data.get("id_moves") or []) + list(ids["moves"]))[-500:]
+        save(data, path)
+    return ids
 
 
 def prefs_path():

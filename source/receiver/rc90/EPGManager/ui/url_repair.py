@@ -57,6 +57,16 @@ def report_rows(report, show_ok=False):
         else:
             detail = res.get("note") or ""
         rows.append("%-7s %s  —  %s" % (label, name, detail))
+    ids = (report or {}).get("ids") or {}
+    for move in ids.get("moves") or []:
+        rows.append("ID FIX  %s %s  —  dead ID %s -> %s %s, %d channel%s (%s)" % (
+            _source_name(move.get("sid")), move.get("name"), move.get("cid"), _source_name(move.get("to_sid")),
+            move.get("to_cid"), len(move.get("refs") or []), "" if len(move.get("refs") or []) == 1 else "s",
+            move.get("how")))
+    for item in ids.get("unresolved") or [] if show_ok else []:
+        rows.append("DEAD ID %s %s  —  %s (%d channel%s)" % (
+            _source_name(item.get("sid")), item.get("name") or item.get("cid"), item.get("why"),
+            int(item.get("channels") or 0), "" if int(item.get("channels") or 0) == 1 else "s"))
     return rows
 
 
@@ -68,6 +78,10 @@ def report_summary(report):
         counts.get("reordered", 0), counts.get("dead", 0))
     if swaps:
         text += " • %d selection%s switched" % (len(swaps), "" if len(swaps) == 1 else "s")
+    ids = (report or {}).get("ids") or {}
+    if ids:
+        text += " • IDs: %d moved, %d without replacement" % (len(ids.get("moves") or []),
+                                                             len(ids.get("unresolved") or []))
     return text
 
 
@@ -95,8 +109,8 @@ class URLRepairScreen(Screen):
         self["head"] = Label(""); self["footer"] = Label("")
         self["title"] = Label("URL REPAIR AGENT")
         self["summary"] = Label("")
-        self["hint"] = Label("Checks the EPG Manager GitHub feeds only (other providers are never changed). Finds a working "
-                             "mirror or the new address of a moved file. Runs on this receiver.")
+        self["hint"] = Label("Checks the EPG Manager GitHub feeds only (other providers are never changed): dead addresses and dead channel IDs. "
+                             "Manual mappings are never touched. Runs on this receiver.")
         self["list"] = MenuList([])
         for color, text in (("red", "Back"), ("green", "Scan & repair GitHub feeds"),
                             ("yellow", "Selected sources only"), ("blue", "More")):
@@ -148,7 +162,7 @@ class URLRepairScreen(Screen):
         self._report = report
         self["summary"].setText("%s  •  %s" % (prefix, report_summary(report)))
         rows = report_rows(report, self._show_ok)
-        self["list"].setList(rows or ["Every GitHub feed address works. Nothing to fix."])
+        self["list"].setList(rows or ["Every GitHub feed address and used ID works. Nothing to fix."])
 
     def _toggle_ok(self):
         self._show_ok = not self._show_ok
@@ -170,14 +184,14 @@ class URLRepairScreen(Screen):
 
     def _ask_undo(self):
         self.session.openWithCallback(self._undo, MessageBox,
-                                      "Forget every address the agent fixed and use the original catalogue again?",
+                                      "Forget every address the agent fixed, give moved channels back to their old IDs and use the original catalogue again?",
                                       MessageBox.TYPE_YESNO)
 
     def _undo(self, answer):
         if answer:
             count = url_repair.undo()
             url_repair.refresh_catalogue()
-            self["summary"].setText("%d repairs removed. Original addresses restored." % count)
+            self["summary"].setText("%d repairs undone. Original addresses and IDs restored." % count)
 
 
 try:

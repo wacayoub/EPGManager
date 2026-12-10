@@ -14,3 +14,8 @@ EPGManager rc90 - URL Repair Agent (EPG Manager GitHub feeds)
 - Runs by itself on the selected GitHub feeds after every scheduled import.
 - Repairs are stored in /etc/enigma2/epgmanager_url_repairs.json; "Undo all
   repairs" restores the original addresses. Nothing leaves the receiver.
+- Dead channel IDs: receiver channels still using an ID with no future guide
+  are moved to a live ID of the same channel in the selected GitHub feeds
+  (same ID in another feed, or same channel name). Skipped when the feed
+  gives the ID another channel's name. Manual, blocked and ignored channels
+  are never touched; "Undo all repairs" gives the channels back.
