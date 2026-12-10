@@ -1,16 +1,16 @@
 {
-  "generated_utc": "2026-12-09T11:52:31.574594+00:00",
-  "github_run_id": "48295692705",
+  "generated_utc": "2026-12-10T14:45:14.501681+00:00",
+  "github_run_id": "48571509884",
   "github_run_attempt": "1",
   "sources": {
     "tabie": {
       "candidate": "output/final/tabie.xml.gz",
-      "published": true,
+      "published": false,
       "candidate_stats": {
         "channels": 4,
         "active_channels": 4,
         "zero_epg_channels": 0,
-        "programmes": 486,
+        "programmes": 312,
         "future_channels": 4,
         "future_channel_ids": [
           "QatarTelevision.qa@SD",
@@ -21,18 +21,16 @@
         "future_ratio": 1.0,
         "current_channels": 4,
         "current_ratio": 1.0,
-        "future_horizon_hours": 9.124562131388888,
+        "future_horizon_hours": 6.2459714236111115,
         "first_future_start_lead_hours": 0.0,
         "missing_title_rows": 0,
-        "invalid_rows": 0,
-        "partial_recovery_from_expired_lkg": true,
-        "hours_of_recovered_guide": 9.1
+        "invalid_rows": 0
       },
       "previous_stats": {
         "channels": 4,
         "active_channels": 4,
         "zero_epg_channels": 0,
-        "programmes": 519,
+        "programmes": 486,
         "future_channels": 0,
         "future_channel_ids": [],
         "future_ratio": 0.0,
@@ -43,9 +41,10 @@
         "missing_title_rows": 0,
         "invalid_rows": 0
       },
-      "decision": "PUBLISH",
-      "published_sha256": "9bf3011f10c3d543b4255b801759a092855421382cd1365d64ca3fbf7ca0c375",
-      "reasons": []
+      "decision": "KEEP_LKG",
+      "reasons": [
+        "future_horizon<8h"
+      ]
     }
   }
 }
