@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-10T23:59:48.124001+00:00",
+  "checked_utc": "2026-12-12T23:01:59.994766+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -63,19 +63,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-10",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-12",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261210/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261211/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -101,46 +93,19 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261217/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261218/0?countryCode=MA&locale=en",
+          "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261219/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
-      "fixture_count": 8
+      "fixture_count": 3
     },
     "botola_matches_added": [
-      {
-        "fixture_id": "ls:1922385",
-        "title": "KACM vs MAT Tétouan - Botola Pro",
-        "kickoff_utc": "2026-12-11T18:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
-      {
-        "fixture_id": "ls:1922387",
-        "title": "Widad Temara vs FUS Rabat - Botola Pro",
-        "kickoff_utc": "2026-12-11T20:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
-      {
-        "fixture_id": "ls:1922399",
-        "title": "Amal Tiznit vs Renaissance Zemamra - Botola Pro",
-        "kickoff_utc": "2026-12-12T16:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
-      {
-        "fixture_id": "ls:1922396",
-        "title": "Difaâ El Jadida vs Hassania Agadir - Botola Pro",
-        "kickoff_utc": "2026-12-12T18:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
-      {
-        "fixture_id": "ls:1922397",
-        "title": "CODM Meknès vs Raja - Botola Pro",
-        "kickoff_utc": "2026-12-12T20:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
       {
         "fixture_id": "ls:1922391",
         "title": "Ittihad Tanger vs RS Berkane - Botola Pro",
@@ -176,11 +141,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 57,
+  "smart_estimated_events": 52,
   "requested_window_hours": 168,
-  "output_events": 395,
+  "output_events": 390,
   "channel_counts": {
-    "Arryadia_HD": 57,
+    "Arryadia_HD": 52,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
