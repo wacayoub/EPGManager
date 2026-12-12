@@ -1,26 +1,26 @@
 {
   "label": "mena",
-  "channels": 504,
-  "programmes": 80761,
-  "generated_utc": "2026-12-11T01:58:27.978068+00:00",
-  "sha256": "eff332d5812df3a03b07b34c982f9ac36951c685f0a81cd7ff61e8b75ff88e01",
-  "size_bytes": 2665295,
+  "channels": 503,
+  "programmes": 79985,
+  "generated_utc": "2026-12-12T01:52:17.301921+00:00",
+  "sha256": "d7d3024daeaeb9737ee9dd39d31524878f3d3826dc55f49b1d38d18feb91e9b2",
+  "size_bytes": 2629417,
   "generator": "EPGManager canonical MENA merged feed",
   "source_snapshot": {
     "morocco": "1e68854fda9f275893118b02fbfa9daa2a639e0c4ac89252cb76420c888a7ace",
     "alkass": "0dd3adf10c648a63db1785c7e34ec696bb47bb0da24d9358e4e2684783dd9fd7",
     "tabie": "9bf3011f10c3d543b4255b801759a092855421382cd1365d64ca3fbf7ca0c375",
-    "tunisiatv": "a4dfd679380eba36a53b565962d9eb142a93c4fc0187b55afbfb5f57ac01fb2d",
-    "aljazeera": "88280f15ea1b60a20ac990c6bf8b35e4ee188fc33576cbbeca486d0a0e5cb7e5",
-    "dubaiplus": "5d2bdc4af4ffeed49eb3b75668c4ec48fbecf50b20e2cc70b0c68a1dcc7589bb",
-    "shahid": "9bac2639b1f5c2ee40243f2c4a7237bf565c6aebbce34be47d5de64fc7f14bac",
-    "rotana": "7c72a5a1b29b55605fde66a9412aa8d1aa8dbb73d968b0fe86e4dbb84d0a7c7c",
-    "sport24": "9a7e4aa233c8216c256299ae49ba2fbdaa26640175d31defeb93aea57bb3d794",
-    "osn": "a65d91dc001cc8b5860f20a85e86b7b7af5f01385567a18d1697840f3aea4a54",
-    "bein": "648e3daf62a50a4aecdd83fd833afd29580c15647038d2ddc00110aaca823e31",
-    "elcinema": "8ee14122b02d7965fb6e8985e1d1ec5c9b22d028cce522b1b58861b1bb02a15b",
+    "tunisiatv": "8c38dbb384b938e25d60b4cf01f3653203c815705a4988c857c0efa00e250c39",
+    "aljazeera": "7c3b047b06e8948eeef6d3b196140615e458482d9e5fd0b2a747ac77985de2ce",
+    "dubaiplus": "582f9a258a0f1f689c174f80c5a3e8bd91425562afe75e18bb514d24562d49dd",
+    "shahid": "53abfe47b22742fceae4c22df9fd0beab273977673f6bf1aa4907810efaf99bb",
+    "rotana": "efe8b5060e2f4f43393d382a907d70cd8db8f3c4ba74ea8f8c32032917e17873",
+    "sport24": "a996947bf0d5b629115c15da39b7a30a33e8769aee2270bc965d1c68d2f67de2",
+    "osn": "2981ab770caaedec41fa433b0429f7bde68f2b6f5968a22a57cfb72a8b6efc11",
+    "bein": "8881fe0518d95ab7c35770f53a8819b222550934decff719267486a4cb62b864",
+    "elcinema": "580ae520453378472a864dafe1340285a72d561215f25ba30cedc9a52a2fef1a",
     "starzplay": "7757d0b1ade051f91a6b62536df76884637beffb8708db5f21cfc37f1109a808",
-    "stctv": "4d0c9c475393b15e52b162332a64e77055bc44eb95ba137b1a2fe81113f487fd"
+    "stctv": "8b6d7b79e091329d1d23acd365747a92c58464ca2dd3f5d15247531b302ef316"
   },
   "source_snapshot_policy": "SHA256 pinned exact XMLTV bytes, including missing source markers",
   "priority": [
@@ -43,9 +43,9 @@
     "2M": "morocco",
     "2MMonde.ma@SD": "elcinema",
     "AbdulmajeedAbdullah.sa@SD": "shahid",
-    "AbuDhabiSports1.ae@SD": "stctv",
-    "AbuDhabiSports2.ae@SD": "stctv",
-    "AbuDhabiTV.ae@SD": "osn",
+    "AbuDhabiSports1.ae@SD": "starzplay",
+    "AbuDhabiSports2.ae@SD": "sport24",
+    "AbuDhabiTV.ae@SD": "stctv",
     "AFLAM.ma": "morocco",
     "Aflam.sa@SD": "shahid",
     "AlAoula": "morocco",
@@ -187,7 +187,7 @@
     "DubaiRacing2.ae@SD": "stctv",
     "DubaiSports1.ae@SD": "dubaiplus",
     "DubaiSports2.ae@SD": "stctv",
-    "DubaiTV.ae@SD": "osn",
+    "DubaiTV.ae@SD": "elcinema",
     "DubaiZaman.ae@SD": "dubaiplus",
     "EchoroukTV.dz@SD": "elcinema",
     "elcinema.1135": "elcinema",
@@ -492,7 +492,6 @@
     "stctv.7330f6f4d9a9": "stctv",
     "stctv.75db35907f32": "stctv",
     "stctv.76c5fc31836f": "stctv",
-    "stctv.791d50ba0e8c": "stctv",
     "stctv.7b72e3bc5436": "stctv",
     "stctv.7d9deabe3500": "stctv",
     "stctv.7f4190fbed91": "stctv",
@@ -546,23 +545,11 @@
     "ZeeAlwan.ae@SD": "elcinema"
   },
   "extensions": {
-    "AbuDhabiTV.ae@SD": [
+    "AlAoula": [
       "stctv"
     ],
     "AlSaudiya.sa@SD": [
       "shahid"
-    ],
-    "beINMovies1Premiere.qa@SD": [
-      "elcinema"
-    ],
-    "beINMovies2Action.qa@SD": [
-      "elcinema"
-    ],
-    "beINMovies3Drama.qa@SD": [
-      "elcinema"
-    ],
-    "beINSeries1.qa@SD": [
-      "elcinema"
     ],
     "CartoonNetworkArabic.ae@SD": [
       "stctv"
@@ -571,10 +558,9 @@
       "dubaiplus"
     ],
     "DubaiTV.ae@SD": [
+      "dubaiplus",
+      "osn",
       "stctv"
-    ],
-    "DubaiZaman.ae@SD": [
-      "elcinema"
     ],
     "Fatafeat.ae@SD": [
       "stctv"
@@ -584,9 +570,6 @@
     ],
     "FoodNetworkEMEA.us@SD": [
       "stctv"
-    ],
-    "FoxActionMoviesMENA.hk@SD": [
-      "elcinema"
     ],
     "LBC.sa@SD": [
       "rotana"
@@ -598,6 +581,9 @@
       "stctv"
     ],
     "osn.4515": [
+      "stctv"
+    ],
+    "OSNKids.ae@SD": [
       "stctv"
     ],
     "RotanaCinemaEgypt.eg@SD": [
@@ -618,6 +604,12 @@
     "RotanaKhalijia.sa@SD": [
       "rotana"
     ],
+    "RoyaTV.jo@SD": [
+      "stctv"
+    ],
+    "SamaDubai.ae@SD": [
+      "dubaiplus"
+    ],
     "SBC.sa@SD": [
       "shahid"
     ],
@@ -626,9 +618,6 @@
     ],
     "SpacetoonArabic.ae@SD": [
       "shahid"
-    ],
-    "StarMoviesMiddleEast.ae@SD": [
-      "elcinema"
     ],
     "starzplay.460050472021": [
       "stctv"
