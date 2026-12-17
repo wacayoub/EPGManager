@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-16T17:55:03.767000+00:00",
+  "checked_utc": "2026-12-17T14:15:27.194137+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -63,15 +63,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-16",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-17",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261216/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -101,9 +97,13 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261223/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261224/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
-      "fixture_count": 5
+      "fixture_count": 7
     },
     "botola_matches_added": [
       {
@@ -140,6 +140,20 @@
         "kickoff_utc": "2026-12-23T16:00:00+00:00",
         "broadcast_channel_confirmed": false,
         "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1928932",
+        "title": "MAS Fès vs MAT Tétouan - Botola Pro",
+        "kickoff_utc": "2026-12-23T18:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1928933",
+        "title": "FAR Rabat vs Amal Tiznit - Botola Pro",
+        "kickoff_utc": "2026-12-23T20:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
       }
     ],
     "simultaneous_matches_not_assigned": [],
@@ -155,11 +169,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 54,
+  "smart_estimated_events": 56,
   "requested_window_hours": 168,
-  "output_events": 392,
+  "output_events": 394,
   "channel_counts": {
-    "Arryadia_HD": 54,
+    "Arryadia_HD": 56,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
