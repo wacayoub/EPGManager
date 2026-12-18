@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-17T14:15:27.194137+00:00",
+  "checked_utc": "2026-12-18T13:47:03.467206+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -63,15 +63,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-17",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-18",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261217/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -101,9 +97,13 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261224/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261225/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
-      "fixture_count": 7
+      "fixture_count": 8
     },
     "botola_matches_added": [
       {
@@ -154,6 +154,13 @@
         "kickoff_utc": "2026-12-23T20:00:00+00:00",
         "broadcast_channel_confirmed": false,
         "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1928927",
+        "title": "Raja vs Wydad - Botola Pro",
+        "kickoff_utc": "2026-12-24T18:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
       }
     ],
     "simultaneous_matches_not_assigned": [],
@@ -169,11 +176,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 56,
+  "smart_estimated_events": 57,
   "requested_window_hours": 168,
-  "output_events": 394,
+  "output_events": 395,
   "channel_counts": {
-    "Arryadia_HD": 56,
+    "Arryadia_HD": 57,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
