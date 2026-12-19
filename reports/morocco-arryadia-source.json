@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-18T13:47:03.467206+00:00",
+  "checked_utc": "2026-12-19T13:08:33.131904+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -63,15 +63,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-18",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-19",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261218/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -101,18 +97,15 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261225/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261226/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
       "fixture_count": 8
     },
     "botola_matches_added": [
-      {
-        "fixture_id": "ls:1928936",
-        "title": "FUS Rabat vs Difaâ El Jadida - Botola Pro",
-        "kickoff_utc": "2026-12-18T20:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
       {
         "fixture_id": "ls:1928944",
         "title": "Ittihad Tanger vs Union Touarga - Botola Pro",
@@ -161,10 +154,17 @@
         "kickoff_utc": "2026-12-24T18:00:00+00:00",
         "broadcast_channel_confirmed": false,
         "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1928928",
+        "title": "KACM vs FUS Rabat - Botola Pro",
+        "kickoff_utc": "2026-12-25T20:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
       }
     ],
     "simultaneous_matches_not_assigned": [],
-    "smart_recurring_programmes": 49,
+    "smart_recurring_programmes": 50,
     "official_broadcast_claim": false
   },
   "status": "ESTIMATED_SCHEDULE_WITHOUT_CURRENT_OFFICIAL_GRID",
@@ -176,11 +176,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 57,
+  "smart_estimated_events": 58,
   "requested_window_hours": 168,
-  "output_events": 395,
+  "output_events": 396,
   "channel_counts": {
-    "Arryadia_HD": 57,
+    "Arryadia_HD": 58,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
