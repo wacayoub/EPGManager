@@ -1,10 +1,10 @@
 {
-  "generated_utc": "2026-12-18T10:32:03.028759+00:00",
+  "generated_utc": "2026-12-19T10:01:31.537125+00:00",
   "mode": "source-aware",
   "feeds": [
     {
       "feed": "aljazeera.xml.gz",
-      "generated_utc": "2026-12-18T10:32:03.028666+00:00",
+      "generated_utc": "2026-12-19T10:01:31.537024+00:00",
       "target_hours": 48.0,
       "minimum_acceptable_hours": 8.0,
       "max_gap_minutes_warning": 90,
@@ -12,19 +12,19 @@
       "invalid_times": 0,
       "orphan_programmes": 0,
       "failed_channels": 3,
-      "warning_channels": 0,
+      "warning_channels": 1,
       "informational_channels": 0,
       "occasional_channel_ids": [],
       "status": "FAIL",
       "rows": [
         {
           "id": "AlJazeera.qa@Arabic",
-          "status": "PASS",
-          "reason": "",
-          "future_hours": 59.47,
+          "status": "WARN",
+          "reason": "SHORT_HORIZON",
+          "future_hours": 35.97,
           "latest_stop_utc": "2026-12-20T21:59:59+00:00",
           "max_gap_minutes": 0.0,
-          "programmes": 59,
+          "programmes": 22,
           "occasional_event_channel": false,
           "verified_regular_off_air": false
         },
@@ -33,7 +33,7 @@
           "status": "PASS",
           "reason": "",
           "future_hours": 60.47,
-          "latest_stop_utc": "2026-12-20T23:00:00+00:00",
+          "latest_stop_utc": "2026-12-21T22:30:00+00:00",
           "max_gap_minutes": 0.0,
           "programmes": 96,
           "occasional_event_channel": false,
