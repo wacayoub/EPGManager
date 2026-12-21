@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-20T13:13:00.113573+00:00",
+  "checked_utc": "2026-12-21T16:48:36.421304+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -63,15 +63,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-20",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-21",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261220/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -101,25 +97,15 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261227/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261228/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
-      "fixture_count": 10
+      "fixture_count": 12
     },
     "botola_matches_added": [
-      {
-        "fixture_id": "ls:1928942",
-        "title": "Hassania Agadir vs CODM Meknès - Botola Pro",
-        "kickoff_utc": "2026-12-20T16:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
-      {
-        "fixture_id": "ls:1928943",
-        "title": "Renaissance Zemamra vs KACM - Botola Pro",
-        "kickoff_utc": "2026-12-20T18:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
       {
         "fixture_id": "ls:1928935",
         "title": "RS Berkane vs Widad Temara - Botola Pro",
@@ -175,10 +161,27 @@
         "kickoff_utc": "2026-12-26T20:00:00+00:00",
         "broadcast_channel_confirmed": false,
         "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1928929",
+        "title": "Amal Tiznit vs Raja - Botola Pro",
+        "kickoff_utc": "2026-12-27T16:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1928931",
+        "title": "Difaâ El Jadida vs RS Berkane - Botola Pro",
+        "kickoff_utc": "2026-12-27T20:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
       }
     ],
-    "simultaneous_matches_not_assigned": [],
-    "smart_recurring_programmes": 50,
+    "simultaneous_matches_not_assigned": [
+      "ls:1928930",
+      "ls:1928934"
+    ],
+    "smart_recurring_programmes": 49,
     "official_broadcast_claim": false
   },
   "status": "ESTIMATED_SCHEDULE_WITHOUT_CURRENT_OFFICIAL_GRID",
@@ -190,11 +193,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 60,
+  "smart_estimated_events": 59,
   "requested_window_hours": 168,
-  "output_events": 398,
+  "output_events": 397,
   "channel_counts": {
-    "Arryadia_HD": 60,
+    "Arryadia_HD": 59,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
