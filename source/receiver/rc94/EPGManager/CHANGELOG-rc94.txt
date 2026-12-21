@@ -1,0 +1,32 @@
+EPGManager 2026.12.21-rc94
+==========================
+
+- Enigma2 rewrites its lamedb on every restart without changing it. EPG
+  Manager compared the file date, so at every start it rebuilt the satellite
+  list (11k services, 4.5 MB written) and invalidated the mapping caches.
+  It now compares the file content: nothing is rebuilt when the channels
+  did not change, and the receiver starts lighter.
+
+rc93 (included):
+Faster and smoother, above all MAPPING and the ID status screen.
+Measured on a Vu+ Zero 4K with 11k satellite and 45k IPTV services:
+
+- ID status (OK on a Live source card): the screen opens at once and the
+  list fills in the background. Screen freeze went from 10-11 s to 0.3 s.
+- MAPPING: moving in the channel list no longer freezes while the EPG
+  suggestions are worked out; they are computed in the background and shown
+  as soon as they are ready. Total freeze in a 40 s session: 3.7 s -> 1.5 s.
+- Opening EPG Manager: the first-use mapping check no longer runs on the
+  screen thread (saved 1.3 s on every open) and runs once per session.
+- The receiver channel lists (up to 30 MB for big IPTV lists) are read once
+  per session and kept in RAM; they are released when EPG Manager closes
+  only if the receiver is short of memory.
+- When another plugin rewrites one bouquet (for example a live-score
+  bouquet every few minutes), only that bouquet is read again instead of
+  all bouquets; nothing is rewritten when its channels did not change.
+- New small file /etc/enigma2/epgmanager_registry_refs.json keeps the list
+  of receiver channel references, so screens no longer parse the big lists.
+- The channel reference cache now fits large receivers (it used to empty
+  itself above 50 000 services).
+
+Everything from rc92 (GUIDE tab) is unchanged.
