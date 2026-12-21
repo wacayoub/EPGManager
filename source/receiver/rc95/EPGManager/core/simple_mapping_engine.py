@@ -18,7 +18,8 @@ from . import (channel_registry, source_catalog, smart_mapping_warm_cache,
                smart_boot_name_index, manual_match_lite, smart_context_match,
                unified_channel_identity, id_mapping_engine, github_match_health,
                id_quality, source_quality, github_direct_sync, source_priority,
-               source_variant_policy, bouquet_lazy, channel_mapper)
+               source_variant_policy, bouquet_lazy, channel_mapper, external_sources,
+               service_variant_guard, programme_feed_policy, srp_master_engine)
 try:
     from . import verified_epg_match
 except ImportError:
@@ -50,7 +51,15 @@ def _alpha_text(value):
 class MappingEngine(object):
     """Receiver groups, channel status, EPG matches, save and unmap."""
 
-    def __init__(self):
+    def __init__(self, config=None):
+        self.config = config
+        self.catalog = []
+        self._all_source_groups = []
+        self._mapped_epg_keys = set()
+        self._mapped_refs = set()
+        self._ignored_ref_keys = set()
+        self._resident_srp_state = None
+        self._local_changes = []
         self._lock = threading.RLock()
         self._ref_keys_cache = {}
         self._smart_name_index = {}
@@ -71,6 +80,7 @@ class MappingEngine(object):
     # ---- loading (worker thread) ------------------------------------
     def load(self, wait=25.0):
         """Fill groups, sources and the current owners. Worker thread only."""
+        t_wait = time.time()
         snap = smart_mapping_warm_cache.snapshot()
         if snap is None:
             smart_mapping_warm_cache.ensure_async()
@@ -79,6 +89,8 @@ class MappingEngine(object):
                 time.sleep(0.2)
                 snap = smart_mapping_warm_cache.snapshot()
         snap = snap or {}
+        log.info("simple mapping load: warm cache after %.2fs", time.time() - t_wait)
+        t0 = time.time()
         self.store = MappingStore()
         try:
             self.source_preferences = SourcePreferences()
@@ -87,8 +99,13 @@ class MappingEngine(object):
         except Exception:
             self.auto_selected_source_ids = set()
         self._load_sources()
-        self._load_owners(snap)
+        t1 = time.time()
         self._load_groups(snap)
+        t2 = time.time()
+        self._load_owners_fast(snap)
+        self._snap = snap
+        log.info("simple mapping load: wait+store %.2fs, groups %.2fs, owners %.2fs",
+                 t1 - t0, t2 - t1, time.time() - t2)
         self.ready = True
         return self
 
@@ -110,18 +127,18 @@ class MappingEngine(object):
             if sid:
                 lookup[sid] = item
         self._source_lookup = lookup
+        self._all_source_groups = list(lookup.values())
 
-    def _load_owners(self, snap):
-        view = dict(snap.get("mapping_view") or {})
+    def _load_owners_fast(self, snap):
+        """First paint: the validated owner cache plus manual choices."""
         base = {}
-        for key, rows in (view.get("mapped_info_by_ref") or {}).items():
+        for key, rows in ((snap.get("mapping_view") or {}).get("mapped_info_by_ref") or {}).items():
             base[key] = [dict(x) for x in (rows or [])]
         self._mapped_info_by_ref = base
         try:
             self._blocked = set(self.store.blocked_refs() or [])
         except Exception:
             self._blocked = set()
-        # Manual choices saved after the view cache was built win at once.
         try:
             for key, saved in (self.store.all() or {}).items():
                 if "::" not in key or str((saved or {}).get("mode") or "manual").lower() != "manual":
@@ -132,6 +149,47 @@ class MappingEngine(object):
                     "display_name": saved.get("display_name") or cid, "mode": "manual"})
         except Exception:
             log.exception("simple mapping: manual owners")
+
+    def refine_owners(self):
+        """Exact owners, computed like the advanced screen (worker thread).
+
+        Built on a scratch engine and swapped in at the end, so the screen
+        never reads a half-built table. Choices made meanwhile are kept.
+        """
+        t = time.time()
+        tmp = MappingEngine(self.config)
+        tmp.store = self.store
+        tmp.source_preferences = self.source_preferences
+        tmp.auto_selected_source_ids = set(self.auto_selected_source_ids)
+        tmp._source_lookup = self._source_lookup
+        tmp._all_source_groups = self._all_source_groups
+        tmp._ref_keys_cache = self._ref_keys_cache
+        tmp._load_owners(getattr(self, "_snap", None) or {})
+        with self._lock:
+            changes = list(self._local_changes)
+            self._mapped_info_by_ref = tmp._mapped_info_by_ref
+            self._mapped_refs = tmp._mapped_refs
+            self._mapped_epg_keys = tmp._mapped_epg_keys
+            self._blocked = tmp._blocked
+            for ref, info, blocked in changes:
+                keys = self._ref_lookup_keys(ref)
+                if blocked:
+                    self._blocked.update(keys)
+                else:
+                    for key in keys:
+                        self._blocked.discard(key)
+                self._set_owner([ref], info)
+        log.info("simple mapping: exact owners %.2fs", time.time() - t)
+
+    def _load_owners(self, snap):
+        """Same owners as the advanced screen: its own cache builder, run here."""
+        self.catalog = list(snap.get("sat") or [])
+        state = snap.get("srp_state")
+        self._rebuild_mapping_cache(srp_state=state if isinstance(state, dict) and state else None)
+        try:
+            self._blocked = set(self.store.blocked_refs() or [])
+        except Exception:
+            self._blocked = set()
 
     def _set_owner(self, refs, info):
         for ref in refs or []:
@@ -244,9 +302,11 @@ class MappingEngine(object):
         self._activate_source(sid)
         info = {"source_id": sid, "source_name": self.source_label(sid), "channel_id": cid,
                 "display_name": epg.get("display_name") or cid, "mode": "manual"}
-        for key in self._ref_lookup_keys(ref):
-            self._blocked.discard(key)
-        self._set_owner([ref], info)
+        with self._lock:
+            for key in self._ref_lookup_keys(ref):
+                self._blocked.discard(key)
+            self._set_owner([ref], info)
+            self._local_changes.append((ref, info, False))
         try:
             smart_mapping_warm_cache.update_ignored_refs(self.store.ignored_refs())
         except Exception:
@@ -284,8 +344,10 @@ class MappingEngine(object):
             self.store.block_ref(ref)
         except Exception:
             pass
-        self._blocked.update(target)
-        self._set_owner([ref], None)
+        with self._lock:
+            self._blocked.update(target)
+            self._set_owner([ref], None)
+            self._local_changes.append((ref, None, True))
         return removed
 
     def _activate_source(self, sid):
@@ -743,3 +805,261 @@ class MappingEngine(object):
                                        profile_lookup=source_quality.get_channel_cached)
         except Exception:
             return id_quality.GOOD, None, False
+
+    def _rebuild_mapping_cache(self, srp_state=None):
+        """Merge manual + persistent SRP Master mappings for the Smart Mapping UI.
+
+        Manual rows plus deterministic SRP Master mappings are shown. SAT
+        mappings come from the live receiver lamedb; no learned/AI overlay.
+        """
+        self._mapped_epg_keys = set()
+        self._mapped_refs = set()
+        self._mapped_info_by_ref = {}
+        raw_by_canon = {}
+        service_by_canon = {}
+        try:
+            for service in self.catalog or []:
+                raw = str((service or {}).get("ref") or "").strip()
+                canon = channel_registry.canonical_service_ref(raw)
+                if raw and canon:
+                    raw_by_canon[canon] = raw
+                    service_by_canon[canon] = service
+        except Exception:
+            pass
+
+        def add_ref(ref, info):
+            raw = str(ref or "").strip()
+            canon = channel_registry.canonical_service_ref(raw)
+            actual = raw_by_canon.get(canon) or raw
+            for key in (raw, canon, actual):
+                if not key:
+                    continue
+                self._mapped_refs.add(key)
+                lst = self._mapped_info_by_ref.setdefault(key, [])
+                sig = (info.get("source_id"), info.get("channel_id"), info.get("mode"))
+                if all((x.get("source_id"), x.get("channel_id"), x.get("mode")) != sig for x in lst):
+                    lst.append(dict(info))
+
+        # beta121: never let a stale automatic SRP/learned row paint a receiver
+        # service as safely mapped after provider/country/feed policy changed.
+        # Manual user ownership remains absolute by design.  This is deliberately
+        # an in-memory read-time firewall: it fixes the UI immediately and does
+        # not trigger the expensive global Service Map rebuild removed in beta120.
+        try:
+            _source_by_mid = source_catalog.by_mapping_id() or {}
+        except Exception:
+            _source_by_mid = {}
+
+        try:
+            _active_auto_sources = set(self._auto_allowed_source_ids() or set())
+        except Exception:
+            _active_auto_sources = set()
+
+        def auto_mapping_allowed(canon_ref, source_id, channel_id, display_name):
+            # RC32: stale AUTO ownership from a source now switched OFF is not
+            # considered mapped. Manual locks remain untouched below.
+            if str(source_id or "") not in _active_auto_sources:
+                return False
+            service = service_by_canon.get(canon_ref) or {}
+            try:
+                variant_ok, _variant_reason = service_variant_guard.check(
+                    service, candidate_name=channel_id, display_name=display_name or "")
+            except Exception:
+                variant_ok = False
+            if not variant_ok:
+                return False
+            src = _source_by_mid.get(str(source_id or ""))
+            if src is None:
+                try:
+                    src = self._source_by_id(source_id)
+                except Exception:
+                    src = None
+            if src:
+                try:
+                    route_ok, _route_score, _route_reason = programme_feed_policy.route(
+                        service, src, {"channel_id": channel_id,
+                                       "display_name": display_name or channel_id})
+                except Exception:
+                    route_ok = False
+                if not route_ok:
+                    return False
+            return True
+
+        # Manual mapping remains absolute and is shown first.  Track manual
+        # ownership per receiver ref so an older automatic SRP claim from a
+        # different source is hidden after the user explicitly replaces it.
+        manual_owner_by_ref = {}
+        try:
+            all_maps = self.store.all()
+            for key, saved in all_maps.items():
+                if not saved or not saved.get("refs"):
+                    continue
+                try:
+                    source_id, channel_id = key.split("::", 1)
+                except ValueError:
+                    source_id, channel_id = "", key
+                info = {
+                    "source_id": source_id,
+                    "source_name": self._source_label(source_id),
+                    "channel_id": channel_id,
+                    "display_name": saved.get("display_name") or channel_id,
+                    "mode": saved.get("mode") or "manual",
+                }
+                is_manual = str(saved.get("mode") or "manual").lower() == "manual"
+                accepted_any = False
+                for ref in saved.get("refs") or []:
+                    raw = str(ref or "").strip()
+                    canon = channel_registry.canonical_service_ref(raw) or raw
+                    if is_manual:
+                        if raw:
+                            manual_owner_by_ref.setdefault(raw, set()).add(str(source_id).lower())
+                        if canon:
+                            manual_owner_by_ref.setdefault(canon, set()).add(str(source_id).lower())
+                    elif not auto_mapping_allowed(canon, source_id, channel_id, info.get("display_name") or ""):
+                        continue
+                    add_ref(ref, info)
+                    accepted_any = True
+                if accepted_any:
+                    self._mapped_epg_keys.add(key)
+        except Exception:
+            pass
+
+        # Persistent OpenEPG/local SRP maps generated from the real lamedb.
+        # Only selected sources count as active/mapped in the UI.
+        try:
+            selected_mids = set(str(x or "") for x in self.source_preferences.selected_mapping_ids())
+            if isinstance(srp_state, dict):
+                state = srp_state
+            elif isinstance(getattr(self, "_resident_srp_state", None), dict) and self._resident_srp_state:
+                state = self._resident_srp_state
+            else:
+                state = srp_master_engine.load_state() or {}
+            self._resident_srp_state = state
+            for cref, infos in (state.get("service_map") or {}).items():
+                for row in infos or []:
+                    sid = str((row or {}).get("source_id") or "")
+                    if sid not in selected_mids:
+                        continue
+                    raw_ref = str(cref or "").strip()
+                    # beta64 GREEN Unmap tombstone: a user-explicit unmap must
+                    # stay unmapped even when the frozen SRP state still contains
+                    # the deterministic match. Golden SRP data is untouched.
+                    try:
+                        if self.store.is_blocked(raw_ref):
+                            continue
+                    except Exception:
+                        pass
+                    canon_ref = channel_registry.canonical_service_ref(raw_ref) or raw_ref
+                    owners = manual_owner_by_ref.get(raw_ref) or manual_owner_by_ref.get(canon_ref) or set()
+                    if owners and str(sid).lower() not in owners:
+                        # Explicit user ownership wins over persistent automatic
+                        # SRP claims. Golden maps remain untouched on disk.
+                        continue
+                    cid = str((row or {}).get("channel_id") or "")
+                    info = {
+                        "source_id": sid,
+                        "source_name": str((row or {}).get("source_name") or self._source_label(sid)),
+                        "channel_id": cid,
+                        "display_name": str((row or {}).get("display_name") or cid),
+                        "mode": str((row or {}).get("method") or "srp"),
+                        "confidence": int((row or {}).get("confidence") or 0),
+                    }
+                    if not auto_mapping_allowed(canon_ref, sid, cid, info.get("display_name") or ""):
+                        continue
+                    if sid and cid:
+                        self._mapped_epg_keys.add(self.store._key(sid, cid))
+                    add_ref(cref, info)
+        except Exception:
+            pass
+
+        # 8.2.1: sort each resident ownership bucket once, at cache-build time.
+        # The hot receiver-list painter can then read infos[0] in O(1) without
+        # rescoring providers while the user scrolls. Duplicate SRP rows remain
+        # available as alternatives, but only the first row is the active owner.
+        try:
+            for key, rows in self._mapped_info_by_ref.items():
+                if len(rows or []) <= 1:
+                    continue
+                canon = channel_registry.canonical_service_ref(key) or str(key or "")
+                service = service_by_canon.get(canon) or {}
+                rows.sort(key=lambda info: self._mapping_info_rank(info, service), reverse=True)
+        except Exception:
+            pass
+
+        # Keep Mapping Repair's NO EPG denominator synchronized after manual
+        # assign/unmap/restore operations without reloading any receiver data.
+        try:
+            _ignored = self.store.ignored_refs()
+            self._refresh_ignored_ref_keys(_ignored)
+            smart_mapping_warm_cache.update_ignored_refs(_ignored)
+        except Exception:
+            pass
+
+
+    # beta59: all receiver-side mapping decisions go through canonical service
+    # reference helpers.  Older UI code compared raw strings directly with
+    # ``_mapped_refs``.  DVB refs can differ by case/trailing colon and IPTV
+    # refs can be stored without the final colon, making a genuinely unmapped
+    # service appear mapped (or vice versa).  The helpers below are cheap and
+    # use only the already-built in-memory mapping cache.
+
+    def _auto_allowed_source_ids(self):
+        """Return the exact ON-set allowed to participate in automatic mapping.
+
+        RC32 removes the historical ``empty == unrestricted`` behaviour.  If a
+        remote source is OFF it cannot be used merely because its compact cache
+        is still present.  Built-in local generators participate only while
+        their own configuration switch is enabled.
+        """
+        active = set(str(x or "") for x in (self.auto_selected_source_ids or set()) if str(x or ""))
+        trusted = self._trusted_local_auto_source_ids()
+        return active | trusted
+
+    def _trusted_local_auto_source_ids(self):
+        """Local EPGManager feeds are trusted mapping sources when enabled.
+
+        Smart Sources selection is primarily for remote feeds.  Older builds
+        accidentally let a non-empty remote allow-list hide built-in local
+        generators such as Arryadia/SNRT/2M, which is why obvious Moroccan
+        channels could stay red even though their EPG IDs were bundled locally.
+        """
+        out = set()
+        for src in getattr(self, "_all_source_groups", []) or []:
+            if not src or src.get("source_group") or src.get("external"):
+                continue
+            sid = str(src.get("source_id") or "")
+            if not sid:
+                continue
+            enabled = True
+            try:
+                if self.config is not None and hasattr(self.config, "is_source_enabled"):
+                    enabled = bool(self.config.is_source_enabled(sid))
+            except Exception:
+                enabled = True
+            if enabled:
+                out.add(sid)
+        return out
+
+    def _source_label(self, source_id):
+        for _fn, pair in channel_mapper.SOURCE_OUTPUT_FILES.items():
+            if pair[0] == source_id:
+                return pair[1]
+        try:
+            item = external_sources.BY_ID.get(source_id)
+            if item:
+                return item.get("name") or source_id
+        except Exception:
+            pass
+        return source_id or "EPG"
+
+    def _refresh_ignored_ref_keys(self, refs=None):
+        if refs is None:
+            try:
+                refs = self.store.ignored_refs() or []
+            except Exception:
+                refs = []
+        keys = set()
+        for ref in refs or []:
+            keys.update(self._ref_lookup_keys(ref))
+        self._ignored_ref_keys = keys
+        return keys

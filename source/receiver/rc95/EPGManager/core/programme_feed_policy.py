@@ -138,14 +138,25 @@ def _provider_hint_match(text, hint):
     return bool(re.search(r"(?:^|\s)%s(?:$|\s)" % re.escape(hint), text))
 
 
+_PROVIDER_COUNTRIES_CACHE = {}
+
+
 def provider_countries(provider):
+    # rc95: pure function of the provider text, called for every channel of
+    # a mapping pass with a handful of distinct providers. Cache the answer.
+    key = str(provider or "")
+    cached = _PROVIDER_COUNTRIES_CACHE.get(key)
+    if cached is not None:
+        return set(cached)
     text = _fold(provider)
     out = set()
-    if not text:
-        return out
-    for hints, code in _PROVIDER_COUNTRY_HINTS:
-        if any(_provider_hint_match(text, h) for h in hints):
-            out.add(code)
+    if text:
+        for hints, code in _PROVIDER_COUNTRY_HINTS:
+            if any(_provider_hint_match(text, h) for h in hints):
+                out.add(code)
+    if len(_PROVIDER_COUNTRIES_CACHE) > 4096:
+        _PROVIDER_COUNTRIES_CACHE.clear()
+    _PROVIDER_COUNTRIES_CACHE[key] = frozenset(out)
     return out
 
 

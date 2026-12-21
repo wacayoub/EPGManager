@@ -236,7 +236,8 @@ class SimpleMapping(unittest.TestCase):
         advanced = self.text('ui/channel_mapping.py')
         for name in ('_cross_source_suggestion_candidates', '_mapping_info_rank', '_ref_lookup_keys',
                      '_mapping_infos_for_ref', '_primary_mapping_info_for_ref', '_guide_strength',
-                     '_single_owner_source_item'):
+                     '_single_owner_source_item', '_rebuild_mapping_cache', '_auto_allowed_source_ids',
+                     '_trusted_local_auto_source_ids', '_source_label', '_refresh_ignored_ref_keys'):
             self.assertEqual(self._method(engine, name), self._method(advanced, name), name)
 
     def test_mapping_tab_opens_simple_screen(self):
@@ -251,6 +252,36 @@ class SimpleMapping(unittest.TestCase):
         self.assertEqual(src.count('self.engine.matches('), 1)
         self.assertIn('self.engine.load()', worker)
         self.assertIn('ChannelList.entry(r, 46) for r in rows', worker)
+
+    def test_provider_countries_cached_and_copied(self):
+        _load()
+        from EPGManager.core import programme_feed_policy as pfp
+        one = pfp.provider_countries('beIN Sports MENA')
+        one.add('XX')
+        self.assertNotIn('XX', pfp.provider_countries('beIN Sports MENA'))
+        pfp._PROVIDER_COUNTRIES_CACHE.clear()
+        self.assertEqual(pfp.provider_countries('beIN Sports MENA'), one - {'XX'})
+
+    def test_identity_aliases_not_restatted_every_call(self):
+        _load()
+        from EPGManager.core import channel_identity_resolver as cir
+        cir._load()
+        calls = []
+        real = cir._signature
+        cir._signature = lambda path: calls.append(path) or real(path)
+        try:
+            for _ in range(50):
+                cir._load()
+        finally:
+            cir._signature = real
+        self.assertEqual(calls, [])
+
+    def test_two_step_owners(self):
+        src = self.text('ui/simple_mapping.py')
+        self.assertIn('self.engine.refine_owners()', src)
+        self.assertIn('self._submit("exact", None)', src)
+        eng = self.text('core/simple_mapping_engine.py')
+        self.assertIn('self._load_owners_fast(snap)', eng.split('def load(', 1)[1].split('\n    def ', 1)[0])
 
     def test_owner_overlay(self):
         _load()

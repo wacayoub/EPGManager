@@ -168,7 +168,7 @@ class SimpleMappingScreen(Screen):
         self.skinName = ["EPGManagerSimpleMapping"]
         self.config = config
         self.manager = manager
-        self.engine = MappingEngine()
+        self.engine = MappingEngine(config)
         self["head"] = Label("")
         self["footer"] = Label("")
         self["title"] = Label("MAPPING")
@@ -232,7 +232,7 @@ class SimpleMappingScreen(Screen):
         self._job_event.set()
 
     def _worker(self):
-        order = ("load", "reload", "channels", "matches")
+        order = ("load", "reload", "channels", "matches", "exact")
         while not self._closing:
             self._job_event.wait(1.0)
             with self._job_lock:
@@ -246,8 +246,11 @@ class SimpleMappingScreen(Screen):
                     if kind == "load":
                         self.engine.load()
                     else:
-                        self.engine = MappingEngine().load()
+                        self.engine = MappingEngine(self.config).load()
                     result = self._group_tree()
+                elif kind == "exact":
+                    self.engine.refine_owners()
+                    result = True
                 elif kind == "channels":
                     rows = self._channel_rows(payload)
                     result = (payload, rows, [ChannelList.entry(r, 46) for r in rows])
@@ -292,6 +295,13 @@ class SimpleMappingScreen(Screen):
         for kind in ("load", "reload"):
             if kind in done:
                 self._on_groups(done[kind] or [], first=(kind == "load"))
+                self._submit("exact", None)
+        if done.get("exact"):
+            # Exact owners are in: repaint the open list, same position.
+            group = self._current_group()
+            if group:
+                self._keep_channel_index = self["channels"].current_index()
+                self._submit("channels", group)
         if "channels" in done and done["channels"]:
             group, rows, entries = done["channels"]
             if group is self._current_group():
@@ -366,10 +376,18 @@ class SimpleMappingScreen(Screen):
         self._submit("channels", group)
 
     def _on_channels(self, rows, entries):
+        keep = getattr(self, "_keep_channel_index", None)
+        self._keep_channel_index = None
         self.channel_rows = rows
         self.channel_entries = entries
         self["channels"].set_entries(entries)
-        self["channels"].moveToIndex(0)
+        self["channels"].moveToIndex(keep if keep is not None and keep < len(rows) else 0)
+        if keep is not None:
+            self._paint_summary()
+            service = self._current_channel()
+            if service:
+                self._paint_detail(service)
+            return
         self._paint_summary()
         self._channel_changed()
 

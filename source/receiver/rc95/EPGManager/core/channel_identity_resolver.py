@@ -10,6 +10,7 @@ from __future__ import print_function
 import json
 import os
 import re
+import time
 import unicodedata
 
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(__file__))
@@ -35,9 +36,21 @@ def _signature(path):
         return None
 
 
+_SIG_CHECKED_AT = 0.0
+_SIG_RECHECK_SECONDS = 5.0
+
+
 def _load():
-    global _MEM, _MEM_SIG
+    # rc95: resolve() runs thousands of times per mapping pass. A stat() on
+    # every call made a 0.4 s pass take 20 s inside Enigma2, because each
+    # syscall gives the GIL away and then waits for the GUI thread. The alias
+    # file ships with the plugin, so re-check its stamp at most every 5 s.
+    global _MEM, _MEM_SIG, _SIG_CHECKED_AT
+    now = time.time()
+    if isinstance(_MEM, dict) and now - _SIG_CHECKED_AT < _SIG_RECHECK_SECONDS:
+        return _MEM
     sig = _signature(ALIASES_PATH)
+    _SIG_CHECKED_AT = now
     if isinstance(_MEM, dict) and sig == _MEM_SIG:
         return _MEM
     try:

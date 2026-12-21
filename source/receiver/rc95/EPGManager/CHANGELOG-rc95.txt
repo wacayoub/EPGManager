@@ -13,6 +13,15 @@ New simple MAPPING screen (the MAPPING tab opens it):
   satellite or move in a list of 900 channels.
 - BLUE (or MENU) opens the advanced Smart Mapping screen with all its tools;
   when you come back, the simple screen reloads the changes.
+- The list appears at once from the saved mapping state; the exact check of
+  automatic mappings follows a few seconds later and updates the colours
+  without moving the cursor.
+
+Faster mapping checks (both mapping screens, auto mapping):
+- The channel identity table was checked on disk on every call (thousands of
+  times per pass); it is now checked at most every 5 seconds.
+- The provider -> country lookup is cached. Together the mapping check went
+  from about 20 s to about 4.5 s inside Enigma2 on a Vu+ Zero 4K.
 
 rc94 (included):
 - Enigma2 rewrites its lamedb on every restart without changing it. EPG
