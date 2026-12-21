@@ -1,26 +1,26 @@
 {
   "label": "mena",
   "channels": 505,
-  "programmes": 77628,
-  "generated_utc": "2026-12-20T14:47:48.441617+00:00",
-  "sha256": "aa1bba0ca210f9a6db936aa70abea4111ca280087151ade361f0d3404d501c22",
-  "size_bytes": 2537669,
+  "programmes": 77729,
+  "generated_utc": "2026-12-21T18:11:03.542330+00:00",
+  "sha256": "ea0f7183b5c5cdef78d3de9d274fb913acc9eda8656ae06eaeeff1b849094d59",
+  "size_bytes": 2510417,
   "generator": "EPGManager canonical MENA merged feed",
   "source_snapshot": {
-    "morocco": "9bdf9f80188dda9386da32c7b9f8f113c20be6e002d486c11f2847b26b310034",
+    "morocco": "f9d65a5c4b22f0d7a511abb0bf3462f1ee1c935c8349bdc6ed62bb0539c23ca5",
     "alkass": "5d15fa97147640e5e1e5b43f3a217cb614364db780ba8a8927062e401aaa8dfe",
-    "tabie": "9e0b4d0db7c01ef0cfa877370e7188496ae19ee3b5ce403458ac13831a5d1bd7",
-    "tunisiatv": "ca98a10e77ee8a1126f41fc5cae21e71f94b3c0c758e48cbb3cf84b9bff6441e",
-    "aljazeera": "3875a7a6c024d1780123ac0b8b6673475a90f1b0aecd6d593453d0ff5985d720",
-    "dubaiplus": "d5cb38af6e5ac491b9a152bcf0277f4449b936a9ca0fb0245a7ff5aa35c232a6",
-    "shahid": "de2f6dc9f23e7dc07154a8630e3b89ec545d4799a994862aed6ea7393b9a4cdc",
-    "rotana": "1d06f065774fff4e1871f29ffd50b38de6cca93360bdf251d7def6daebaebb09",
-    "sport24": "12ec91893c228076a5b7fd1462497f6e8397ae4e8600a1793c3b6913e0381358",
-    "osn": "f0d0d58096d7376c5154ddde3fb27c31db34d9be3e90c67c1a9bb18a84812d39",
-    "bein": "470a4da51235c758bbd53d12275837f1f7ebdf2d17c127cfd4ca5bb7dc875f32",
-    "elcinema": "e087fd0282b170af5b1e61585202f5e0aa2073efccf93285c26d05e6678c53e7",
+    "tabie": "764da1c342c09f7e6162650bb48627910639eec3b6596b7209b4b601e1fe4a5e",
+    "tunisiatv": "22df5a79d64efb33fb6207103ee54e336acf69a6d0973a1c8609df1df77728b5",
+    "aljazeera": "6c94a6d777fc8169cd94c1842c7bbe9bac47af5549e0ce94cf0996d6d89b2943",
+    "dubaiplus": "99cfcbbc4e04d30183208741b1f15d1b1e2fec8e85462052c4bc4b204e000069",
+    "shahid": "6095d6260a33166b74127c2d76cac8cdb2ef9469f9df9449e3269469e6647e44",
+    "rotana": "bb8f7ee230006a88e34f1c7260000e15d0de097a40d99fb4e83979827f52e558",
+    "sport24": "7d2251e315b1749530775d5590d3bb53a4f8f1cbeb7e5eaf2131d8a679202ac5",
+    "osn": "46a402b6b43b7c03ee7c57a540ad298928940241979fc8ec9087fb1c3fbef5b4",
+    "bein": "8c1f81e5453ae6deec2684e681cab905988be91de9f4957be7cc60895cd005ef",
+    "elcinema": "9a0846418088590306a69a6db4d6df7fe2265f39c2974cbe2aac09e035ae7f0c",
     "starzplay": "7757d0b1ade051f91a6b62536df76884637beffb8708db5f21cfc37f1109a808",
-    "stctv": "ef055a0f72e59988e7c19c70f6ac9756c6ee2b258b0f079672941005538d05b2"
+    "stctv": "e2f120ea685ce899702923347545958b75264cff7c2f62cdb13ab00dde3dd88d"
   },
   "source_snapshot_policy": "SHA256 pinned exact XMLTV bytes, including missing source markers",
   "priority": [
@@ -187,8 +187,8 @@
     "DubaiRacing2.ae@SD": "stctv",
     "DubaiSports1.ae@SD": "sport24",
     "DubaiSports2.ae@SD": "sport24",
-    "DubaiTV.ae@SD": "osn",
-    "DubaiZaman.ae@SD": "dubaiplus",
+    "DubaiTV.ae@SD": "elcinema",
+    "DubaiZaman.ae@SD": "elcinema",
     "EchoroukTV.dz@SD": "elcinema",
     "elcinema.1135": "elcinema",
     "ElMehwarChannel.eg@SD": "elcinema",
@@ -352,12 +352,12 @@
     "shahid.977946": "shahid",
     "shahid.983124": "shahid",
     "shahid.992538": "shahid",
-    "SharjahTV.ae@SD": "elcinema",
+    "SharjahTV.ae@SD": "starzplay",
     "SkyNewsArabia.ae@SD": "osn",
     "SpacetoonArabic.ae@SD": "stctv",
     "sport24.adsports.3": "sport24",
     "sport24.adsports.4": "sport24",
-    "sport24.thmanyah.1": "stctv",
+    "sport24.thmanyah.1": "sport24",
     "sport24.thmanyah.2": "sport24",
     "sport24.thmanyah.3": "sport24",
     "StarMoviesMiddleEast.ae@SD": "bein",
@@ -547,9 +547,6 @@
     "ZeeAlwan.ae@SD": "elcinema"
   },
   "extensions": {
-    "AbuDhabiTV.ae@SD": [
-      "stctv"
-    ],
     "AlSaudiya.sa@SD": [
       "shahid"
     ],
@@ -563,7 +560,12 @@
       "dubaiplus"
     ],
     "DubaiTV.ae@SD": [
+      "dubaiplus",
+      "osn",
       "stctv"
+    ],
+    "DubaiZaman.ae@SD": [
+      "dubaiplus"
     ],
     "Fatafeat.ae@SD": [
       "stctv"
@@ -578,9 +580,6 @@
       "stctv"
     ],
     "osn.4515": [
-      "stctv"
-    ],
-    "OSNKids.ae@SD": [
       "stctv"
     ],
     "RotanaCinemaEgypt.eg@SD": [
@@ -601,14 +600,11 @@
     "RotanaKhalijia.sa@SD": [
       "rotana"
     ],
-    "RoyaTV.jo@SD": [
-      "stctv"
-    ],
-    "RTArabic.ru@SD": [
-      "stctv"
-    ],
     "SBC.sa@SD": [
       "shahid"
+    ],
+    "sport24.thmanyah.1": [
+      "stctv"
     ],
     "sport24.thmanyah.2": [
       "stctv"
