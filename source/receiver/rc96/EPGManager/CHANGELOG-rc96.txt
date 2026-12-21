@@ -1,0 +1,71 @@
+EPGManager 2026.12.21-rc96
+==========================
+
+Clearer colours (all screens, same dark blue + cyan theme):
+- The bright white line under the title and above the key bar is now a soft
+  line, the same on every screen.
+- Secondary text (counts, hints, second lines) is a little brighter, easier
+  to read from a distance.
+
+Simple MAPPING screen:
+- The selected satellite / bouquet stays highlighted when you move to the
+  channel column, and the selected channel stays highlighted when you move
+  to the EPG IDs. The active column has the bright highlight, the others a
+  soft one.
+- The highlight uses the plugin colours instead of the receiver skin blue.
+- "no EPG ID" is written in grey (the red dot stays), so long lists of
+  unmapped channels are calmer to read.
+
+rc95 (included):
+New simple MAPPING screen (the MAPPING tab opens it):
+- Three columns: satellite / bouquet -> channel -> best EPG IDs.
+  Green dot = the channel has an EPG ID, red = no EPG ID, orange = its
+  EPG ID has no programme coming, grey = you removed it.
+- OK on an EPG ID maps it. GREEN maps the best ID, YELLOW removes the EPG ID
+  (with confirmation), LEFT / RIGHT move between columns, CH+ / CH- page.
+- The EPG IDs and the current owner come from exactly the same rules as the
+  advanced screen, so both show the same result.
+- Everything is prepared in the background: no freeze when you change
+  satellite or move in a list of 900 channels.
+- BLUE (or MENU) opens the advanced Smart Mapping screen with all its tools;
+  when you come back, the simple screen reloads the changes.
+- The list appears at once from the saved mapping state; the exact check of
+  automatic mappings follows a few seconds later and updates the colours
+  without moving the cursor.
+
+Faster mapping checks (both mapping screens, auto mapping):
+- The channel identity table was checked on disk on every call (thousands of
+  times per pass); it is now checked at most every 5 seconds.
+- The provider -> country lookup is cached. Together the mapping check went
+  from about 20 s to about 4.5 s inside Enigma2 on a Vu+ Zero 4K.
+
+rc94 (included):
+- Enigma2 rewrites its lamedb on every restart without changing it. EPG
+  Manager compared the file date, so at every start it rebuilt the satellite
+  list (11k services, 4.5 MB written) and invalidated the mapping caches.
+  It now compares the file content: nothing is rebuilt when the channels
+  did not change, and the receiver starts lighter.
+
+rc93 (included):
+Faster and smoother, above all MAPPING and the ID status screen.
+Measured on a Vu+ Zero 4K with 11k satellite and 45k IPTV services:
+
+- ID status (OK on a Live source card): the screen opens at once and the
+  list fills in the background. Screen freeze went from 10-11 s to 0.3 s.
+- MAPPING: moving in the channel list no longer freezes while the EPG
+  suggestions are worked out; they are computed in the background and shown
+  as soon as they are ready. Total freeze in a 40 s session: 3.7 s -> 1.5 s.
+- Opening EPG Manager: the first-use mapping check no longer runs on the
+  screen thread (saved 1.3 s on every open) and runs once per session.
+- The receiver channel lists (up to 30 MB for big IPTV lists) are read once
+  per session and kept in RAM; they are released when EPG Manager closes
+  only if the receiver is short of memory.
+- When another plugin rewrites one bouquet (for example a live-score
+  bouquet every few minutes), only that bouquet is read again instead of
+  all bouquets; nothing is rewritten when its channels did not change.
+- New small file /etc/enigma2/epgmanager_registry_refs.json keeps the list
+  of receiver channel references, so screens no longer parse the big lists.
+- The channel reference cache now fits large receivers (it used to empty
+  itself above 50 000 services).
+
+Everything from rc92 (GUIDE tab) is unchanged.
