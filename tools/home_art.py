@@ -292,3 +292,6 @@ if __name__ == "__main__":
         save(name + "_idle", shape(w, h, 14, WHITE + (56,), full, 3, plate=dark))
     save("panel", shape(624, 830, 22, WHITE + (20,)))
     save("show", shape(580, 78, 12, WHITE + (20,), plate=(8, 11, 92, 56)))
+    save("show_on", shape(580, 78, 12, full, plate=(8, 11, 92, 56)))
+    save("hour", shape(1080, 68, 12, WHITE + (20,)))
+    save("hour_on", shape(1080, 68, 12, full))
