@@ -85,7 +85,7 @@ class PublicationGuard(unittest.TestCase):
 
 
 class UnifiedCatalogue(unittest.TestCase):
-    def test_catalogue_and_installed_legacy_urls_share_fourteen_unique_feeds(self):
+    def test_catalogue_and_installed_legacy_urls_share_the_same_feeds(self):
         package = types.ModuleType('unified_core')
         package.__path__ = [str(ROOT / 'source/overlay/core')]
         downloader = types.ModuleType('unified_core.downloader'); downloader.Downloader = object

@@ -7,7 +7,6 @@ Production XMLTV scrapers for MENA channels.
 - `elcinema`: Arabic entertainment channels
 - `bein`: beIN MENA
 - `osn`: OSN
-- `sport24`: sports fallback/auxiliary source
 - `starzplay`: STARZPLAY Live public schedule metadata, hybrid AR/EN when accessible
 - `aljazeera`: Al Jazeera Network official Arabic schedules
 - `alkass`, `tabie`, `tunisiatv`, `dubaiplus`, `shahid`, `rotana`, `stctv`
@@ -41,7 +40,6 @@ not publication deadlines: GitHub may delay a scheduled workflow.
 | ElCinema | 04:20 |
 | OSN | 01:40 |
 | beIN | 02:22 |
-| Sport24 | 06:03 |
 | Shahid | 03:39 |
 | Rotana | 03:50 |
 | Al Jazeera | 04:12 |
@@ -53,8 +51,8 @@ not publication deadlines: GitHub may delay a scheduled workflow.
 | Morocco | 07:07 |
 
 STC runs at 02:37 before its local-feed consumer Rotana (03:50).
-AlKass runs at 00:17 before OSN (01:40); OSN precedes DubaiPlus (04:44),
-which precedes Sport24 (06:03). STARZPLAY runs at 03:07 before ElCinema (04:20).
+AlKass runs at 00:17 before OSN (01:40); OSN precedes DubaiPlus (04:44).
+STARZPLAY runs at 03:07 before ElCinema (04:20).
 Each local donor has at least the 70-minute collection allowance before its
 consumer. STARZPLAY’s own STC fallback fetches the live API independently;
 it does not wait for the published STC feed. GitHub delivery delays can exceed

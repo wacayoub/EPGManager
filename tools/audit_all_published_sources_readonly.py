@@ -16,7 +16,7 @@ from pathlib import Path
 
 SOURCES = (
     "morocco", "bein", "osn", "elcinema", "starzplay", "stctv", "shahid",
-    "dubaiplus", "sport24", "rotana", "aljazeera", "alkass", "tabie",
+    "dubaiplus", "rotana", "aljazeera", "alkass", "tabie",
     "tunisiatv",
 )
 FRESH_SECONDS = 72 * 3600

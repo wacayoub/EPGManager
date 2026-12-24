@@ -15,7 +15,7 @@ except ModuleNotFoundError:
 def verify(root='.'):
     root=Path(root)
     sources=json.loads((root/'config/canonical-channel-policy.json').read_text(encoding='utf-8'))['default_source_order']
-    assert len(sources)==len(set(sources))==14, 'fourteen unique source names required'
+    assert len(sources)==len(set(sources))==13, 'thirteen unique source names required'
     published={p.name for p in (root/'feeds').glob('*.xml.gz')}
     assert published=={name+'.xml.gz' for name in sources}|{'mena.xml.gz'}, 'unexpected diagnostic or retired publication in active feeds'
     schedules=[]
@@ -67,7 +67,7 @@ def verify(root='.'):
         index=[row.split('|',1)[0] for row in (root/f'feeds/{name}.txt').read_text(encoding='utf-8').splitlines() if row.strip()]
         assert len(index)==len(set(index)) and set(index)==set(ids), name+': ID index mismatch'
         assert all(p.get('channel') in set(ids) for p in tv.findall('programme')), name+': orphan programme'
-    print('UNIFIED_REPOSITORY_OK sources=14 schedules=16; gzip, XMLTV, manifests, IDs and workflow dependencies verified')
+    print('UNIFIED_REPOSITORY_OK sources=13 schedules=15; gzip, XMLTV, manifests, IDs and workflow dependencies verified')
 
 
 if __name__=='__main__':

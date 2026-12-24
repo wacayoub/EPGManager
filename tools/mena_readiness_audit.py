@@ -41,9 +41,9 @@ def audit(derived_feed, derived_metadata, routing_report, feed_dir, now=None):
     source_order = meta.get("priority", [])
     if meta.get("label") != "mena":
         structural_errors.append("INVALID_MENA_METADATA_LABEL")
-    if (len(source_order) != 14 or len(set(source_order)) != 14 or
+    if (len(source_order) != 13 or len(set(source_order)) != 13 or
             "morocco" not in source_order or "tabie" not in source_order):
-        structural_errors.append("INVALID_FOURTEEN_SOURCE_ORDER")
+        structural_errors.append("INVALID_SOURCE_ORDER")
     try:
         expected_snapshot = get_source_snapshot(feed_dir, source_order)
         if meta.get("source_snapshot") != expected_snapshot:

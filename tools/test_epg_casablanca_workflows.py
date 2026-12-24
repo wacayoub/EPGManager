@@ -104,7 +104,7 @@ class TestScheduledWorkflows(unittest.TestCase):
 
     def test_all_known_scheduled_workflows_are_morocco_local_time(self):
         names = ("refresh-elcinema.yml", "refresh-osn.yml",
-                 "refresh-bein.yml", "refresh-sport24.yml",
+                 "refresh-bein.yml",
                  "refresh-shahid.yml", "refresh-dubaiplus.yml",
                  "refresh-aljazeera.yml", "refresh-starzplay.yml",
                  "refresh-stctv.yml", "refresh-alkass.yml",
