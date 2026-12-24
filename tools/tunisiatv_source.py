@@ -8,6 +8,7 @@ from datetime import date, datetime, time as dtime, timedelta
 import json
 from pathlib import Path
 import re
+import time
 from urllib.parse import quote
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
@@ -22,6 +23,8 @@ CHANNELS=[
     ("ElWatania1.tn@SD","69c58aac8d6cac7a55cd2e09","الوطنية 1"),
     ("ElWatania2.tn@SD","69c593d18d6cac7a55cd575c","الوطنية 2"),
 ]
+ATTEMPTS=12
+PAUSE=3
 RANGE=re.compile(r"^\s*([01]?\d|2[0-3]):([0-5]\d)\s*-\s*([01]?\d|2[0-3]):([0-5]\d)\s*$")
 
 
@@ -142,12 +145,28 @@ def parse_schedule(html:str, target:date):
     return rows
 
 
-def fetch_day(session, site_id, name, target):
+def fetch_day(session, site_id, name, target, attempts=ATTEMPTS):
     weekday=target.isoweekday()  # official URLs use 1=Monday ... 7=Sunday
     url=f"{BASE}/{weekday}/{site_id}/{quote(name, safe='')}"
-    r=session.get(url,timeout=30,headers={"Referer":"https://tunisiatv.tn/ar/programme"})
-    r.raise_for_status()
-    return url,parse_schedule(r.text,target)
+    error=None
+    # Since 23 December 2026 the site answers the same address at random with
+    # the grid, with an empty page or with 404. Ask again before giving up.
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(PAUSE)
+        try:
+            r=session.get(url,timeout=30,headers={"Referer":"https://tunisiatv.tn/ar/programme"})
+            r.raise_for_status()
+        except requests.RequestException as exc:
+            error=exc
+            continue
+        error=None
+        rows=parse_schedule(r.text,target)
+        if len(rows)>=5:
+            return url,rows
+    if error:
+        raise error
+    return url,[]
 
 
 def main()->int:
@@ -174,8 +193,13 @@ def main()->int:
         days={}
         grids={}
         for target in targets:
+            # Every weekday can show today's grid. Without today's own grid
+            # there is nothing to compare with, and it would get a wrong date.
+            if target!=targets[0] and not grids:
+                days[target.isoformat()]={"programmes":0,"status":"SKIPPED_TODAY_MISSING"}
+                continue
             try:
-                url,rows=fetch_day(sess,site_id,name,target)
+                url,rows=fetch_day(sess,site_id,name,target,ATTEMPTS if target==targets[0] else 3)
                 # The page can replay today's undated grid for other weekdays.
                 # Compare the entire grid before stamping those rows as future.
                 fingerprint = tuple((row["start"].time(), row["stop"].time(), row["title"]) for row in rows)

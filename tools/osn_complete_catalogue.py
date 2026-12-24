@@ -80,6 +80,16 @@ NAME_ID_OVERRIDES = {
     "gmalifetv": "GMALifeTV.ph",
     "gmanewstv": "GMANewsTV.ph",
     "gmapinoytv": "GMAPinoyTVMiddleEast.ph",
+    # Names whose upstream slot number now belongs to another channel.
+    "osntvshowcaseclassics": "OSNShowcaseClassics.ae@SD",
+    "bbcworld": "BBCNews.uk@SD",
+    "bbcworldnews": "BBCNews.uk@SD",
+    "tcm": "TCMMiddleEast.us@SD",
+    "cartoonito": "CartoonitoMENA.uk@SD",
+    "eclutchlive1": "OSNeClutchLIVE",
+    "turcorama": "Turcorama.ae@SD",
+    "discoverytravelchannel": "TravelChannelEMEA.uk@SD",
+    "travelchannel": "TravelChannelEMEA.uk@SD",
 }
 
 FALLBACK_ALFA = {
@@ -95,7 +105,7 @@ FALLBACK_ALFA = {
 
 
 def norm(value: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "", (value or "").casefold())
+    return re.sub(r"[^a-z0-9]+", "", (value or "").casefold().replace("+", "plus"))
 
 
 def clone(node: ET.Element) -> ET.Element:
@@ -111,8 +121,16 @@ def read_root(path: Path) -> ET.Element | None:
         return None
 
 
-def static_maps() -> tuple[dict[str, str], dict[str, str]]:
+def same_name(left: str, right: str) -> bool:
+    """OSN writes a name with or without HD, SD or "OSNtv"."""
+    def core(value: str) -> str:
+        return re.sub(r"(hd|sd)$", "", re.sub(r"^osn(tv)?", "", norm(value)))
+    return bool(core(left)) and core(left) == core(right)
+
+
+def static_maps() -> tuple[dict[str, str], dict[str, str], dict[str, set[str]]]:
     by_sid = dict(OFFICIAL_ID_OVERRIDES)
+    names: dict[str, set[str]] = {}
     by_name = dict(NAME_ID_OVERRIDES)
     for lang in ("ar", "en"):
         root = read_root(ROOT / f"osn.com_{lang}.channels.xml")
@@ -122,14 +140,16 @@ def static_maps() -> tuple[dict[str, str], dict[str, str]]:
             sid = (ch.get("site_id") or "").strip()
             cid = (ch.get("xmltv_id") or "").strip()
             name = (ch.text or "").strip()
+            if sid and name:
+                names.setdefault(sid, set()).add(name)
             if sid and cid:
                 by_sid.setdefault(sid, cid)
             if name and cid:
                 by_name.setdefault(norm(name), cid)
-    return by_sid, by_name
+    return by_sid, by_name, names
 
 
-CANONICAL_BY_SID, CANONICAL_BY_NAME = static_maps()
+CANONICAL_BY_SID, CANONICAL_BY_NAME, NAMES_BY_SID = static_maps()
 
 
 def canonicalize(ch: ET.Element, lang: str) -> ET.Element | None:
@@ -140,12 +160,11 @@ def canonicalize(ch: ET.Element, lang: str) -> ET.Element | None:
     node = clone(ch)
     cid = (node.get("xmltv_id") or "").strip()
     if not cid:
-        cid = (
-            CANONICAL_BY_SID.get(sid)
-            or CANONICAL_BY_NAME.get(norm(name))
-            or OFFICIAL_ID_OVERRIDES.get(sid)
-            or NAME_ID_OVERRIDES.get(norm(name))
-        )
+        # The name decides. OSN gives the number of a closed channel to a new
+        # one, so a number is only trusted while its channel keeps its name.
+        cid = CANONICAL_BY_NAME.get(norm(name), "")
+        if not cid and any(same_name(name, old) for old in NAMES_BY_SID.get(sid, ())):
+            cid = CANONICAL_BY_SID.get(sid, "")
     if not cid:
         safe_sid = re.sub(r"[^A-Za-z0-9._-]+", "", sid) or "unknown"
         cid = f"osn.{safe_sid}"

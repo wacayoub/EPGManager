@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
 from tools.validate_48h import audit,wataniya2_verified_night_offair
-from tools.alkass_source import parse_page,CHANNELS
+from tools.alkass_source import CHANNELS,KEYS,fetch_channel
 
 TUNIS=ZoneInfo("Africa/Tunis")
 QATAR=ZoneInfo("Asia/Qatar")
@@ -38,12 +38,13 @@ def source_file(path, midday_extra_gap=False):
     path.write_bytes(ET.tostring(tv,encoding="utf-8"))
 
 class FakePage:
-    status_code=200
-    def __init__(self,html):self.text=html
+    def __init__(self,payload):self.payload=payload
     def raise_for_status(self):pass
+    def json(self):return self.payload
 class FakeSession:
-    def __init__(self,html):self.html=html
-    def get(self,*a,**k):return FakePage(self.html)
+    def __init__(self,days):self.days=days
+    def get(self,url,params=None,**k):
+        return FakePage(self.days["next" if "day" in params else "today"])
 
 class TestTunisNightAndAlKassRealSchedule(unittest.TestCase):
     def test_watania2_overnight_only_is_explicit_info_not_fake_programming(self):
@@ -79,20 +80,21 @@ class TestTunisNightAndAlKassRealSchedule(unittest.TestCase):
             self.assertEqual(row["reason"],"INTERNAL_GAP")
             self.assertFalse(row["verified_regular_off_air"])
 
-    def test_al_kass_parser_keeps_all_eight_channel_ids_and_real_only(self):
-        html="".join(
-            '<table class="team-result"><tr><td class="tv-prog-time">06:00</td>'
-            f'<td>{i} مباريات اليوم</td></tr>'
-            '<tr><td class="tv-prog-time">10:00</td>'
-            '<td>News</td></tr></table>' for i in range(8)
-        )
-        day=datetime.now(QATAR).date()
-        fetched=parse_page(FakeSession(html),"https://dirorigin.alkass.net/tvguide",day)
-        self.assertEqual(set(fetched),{cid for cid,_ in CHANNELS})
-        self.assertTrue(all(len(x)==2 for x in fetched.values()))
-        self.assertTrue(all(x[0]["start"].hour==6 for x in fetched.values()))
-        self.assertTrue(all(x[0]["start"].utcoffset()==timedelta(hours=3)
-                            for x in fetched.values()))
+    def test_al_kass_keeps_real_rows_with_their_own_times(self):
+        self.assertEqual(len(CHANNELS),len(KEYS))
+        today=datetime.now(QATAR).date();tomorrow=today+timedelta(days=1)
+        def row(day,a,b,name):
+            return {"name":name,"start_time":f"{day} {a}:00","end_time":f"{day} {b}:00","body":None}
+        first=[row(today,"06:00","06:30","News"),row(today,"06:30","07:00","SCHEDULE NOT AVAILABLE")]
+        rows,errors=fetch_channel(FakeSession({"today":first,"next":[row(tomorrow,"10:00","12:00","Match")]}),
+                                  "one",(today,tomorrow))
+        self.assertEqual(errors,[])
+        self.assertEqual([r["title"] for r in rows],["News","Match"])
+        self.assertEqual(rows[1]["stop"]-rows[1]["start"],timedelta(hours=2))
+        self.assertEqual(rows[0]["start"].utcoffset(),timedelta(hours=3))
+        # A day the service does not know: it repeats an old grid.
+        old=[row(today-timedelta(days=9),"06:00","07:00","Old")]
+        self.assertEqual(fetch_channel(FakeSession({"today":old,"next":old}),"one",(today,tomorrow))[0],[])
 
 if __name__=="__main__":
     unittest.main()

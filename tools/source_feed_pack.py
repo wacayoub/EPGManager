@@ -22,10 +22,12 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 try:
-    from tools.programme_authenticity import clean_programme
+    from tools.programme_authenticity import clean_programme, channel_name_rows
+    from tools.xml_text import clean_xml_bytes
     from tools.source_timeline import same_start_duplicates
 except ModuleNotFoundError:
-    from programme_authenticity import clean_programme
+    from programme_authenticity import clean_programme, channel_name_rows
+    from xml_text import clean_xml_bytes
     from source_timeline import same_start_duplicates
 
 
@@ -33,7 +35,7 @@ def read_xml(path: Path) -> ET.Element:
     data = path.read_bytes()
     if path.suffix == ".gz" or data[:2] == b"\x1f\x8b":
         data = gzip.decompress(data)
-    return ET.fromstring(data)
+    return ET.fromstring(clean_xml_bytes(data))
 
 
 def parse_xmltv_dt(value: str):
@@ -176,6 +178,15 @@ def main() -> int:
             pp.set("stop", fmt_utc(stop))
             programmes[cid].append(pp)
 
+    removed_channel_name_rows = 0
+    for cid, rows in programmes.items():
+        names = [n.text for n in channels[cid].findall("display-name")]
+        drop = set(channel_name_rows(
+            [next(((t.text or "").strip() for t in p.findall("title")), "") for p in rows], names))
+        if drop:
+            programmes[cid] = [p for i, p in enumerate(rows) if i not in drop]
+            removed_channel_name_rows += len(drop)
+
     removed_same_start_duplicates = 0
     for cid, rows in programmes.items():
         programmes[cid], dropped = same_start_duplicates(rows, parse_xmltv_dt)
@@ -242,6 +253,7 @@ def main() -> int:
         "rejected_invalid_time": rejected_time,
         "rejected_missing_title": rejected_missing_title,
         "rejected_placeholder_title": rejected_placeholder,
+        "removed_channel_name_rows": removed_channel_name_rows,
         "removed_unavailable_descriptions": removed_unavailable_descriptions,
         "removed_same_start_duplicates": removed_same_start_duplicates,
         "inferred_stop": inferred_stop,

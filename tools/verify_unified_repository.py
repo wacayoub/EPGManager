@@ -46,7 +46,10 @@ def verify(root='.'):
         row=policy['sources'][name]
         hour,minute=map(int,row['time'].split(':'))
         doc=yaml.load((root/f'.github/workflows/refresh-{name}.yml').read_text(encoding='utf-8'),Loader=yaml.BaseLoader)
-        assert doc['on']['schedule']==[{'cron':f'{minute} {hour} * * *','timezone':row['timezone']}], name+': schedule drift'
+        slots=doc['on']['schedule']
+        # A second, later slot is a deliberate retry of an unreliable provider.
+        assert slots[0]=={'cron':f'{minute} {hour} * * *','timezone':row['timezone']}, name+': schedule drift'
+        assert all(slot['timezone']==row['timezone'] for slot in slots), name+': retry time zone drift'
     chain=yaml.load((root/'.github/workflows/daily-epg-chain.yml').read_text(encoding='utf-8'),Loader=yaml.BaseLoader)
     hour,minute=map(int,policy['postprocess']['time'].split(':'))
     assert chain['on']['schedule']==[{'cron':f'{minute} {hour} * * *','timezone':policy['postprocess']['timezone']}], 'postprocess schedule drift'

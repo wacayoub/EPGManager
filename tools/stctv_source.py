@@ -25,6 +25,11 @@ import xml.etree.ElementTree as ET
 
 import requests
 
+try:
+    from xml_text import clean_tree
+except ModuleNotFoundError:
+    from tools.xml_text import clean_tree
+
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36"
 APP_KEY = "webB2CGDMPrdExy0sVDlZMzNDdUyZ"
 SCHEDULE_KEY = "GDMPrdExy0sVDlZMzNDdUyZ"
@@ -156,8 +161,14 @@ def norm(s):
     return " ".join(NONWORD.sub(" ", (s or "").casefold()).split())
 
 
-def read_index(path):
-    out = {}
+# IDs STC had received from an old index in which they named another channel.
+WRONG_IDS = {"OSNKids.ae@SD", "OSNPopUp.ae@SD"}
+
+
+def read_index(path, first=None):
+    """Name -> ID. ``first``: the index of STC's own published guide, so that a
+    new channel in another source never changes an ID already mapped by users."""
+    out = {k: v for k, v in read_index(first).items() if v not in WRONG_IDS} if first else {}
     p = Path(path) if path else None
     if not p or not p.exists():
         return out
@@ -232,6 +243,7 @@ def main():
     ap.add_argument("--output", required=True)
     ap.add_argument("--report", required=True)
     ap.add_argument("--id-index", default="feeds/mena.txt")
+    ap.add_argument("--own-index", default="")
     ap.add_argument("--window-hours", type=int, default=48)
     ap.add_argument("--delay", type=float, default=0.2)
     ap.add_argument("--timeout", type=int, default=20)
@@ -262,7 +274,7 @@ def main():
         days.append(d.isoformat())
         d += timedelta(days=1)
 
-    index = read_index(args.id_index)
+    index = read_index(args.id_index, args.own_index)
     sess = requests.Session()
     sess.headers.update(
         {
@@ -522,7 +534,7 @@ def main():
 
     ET.indent(root, space="  ")
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.output).write_bytes(ET.tostring(root, encoding="utf-8", xml_declaration=True))
+    Path(args.output).write_bytes(ET.tostring(clean_tree(root), encoding="utf-8", xml_declaration=True))
     Path(args.report).parent.mkdir(parents=True, exist_ok=True)
     Path(args.report).write_text(json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in stats.items() if k != "samples"}, ensure_ascii=False))

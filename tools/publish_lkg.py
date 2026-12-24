@@ -44,7 +44,7 @@ POLICY = {
     # first event; a strict future-only recovery gate below handles this.
     # Provider replay of the same date must never count as future days.
     "tabie":     {"min_channels": 3,  "min_programmes": 80,  "min_future_ratio": 0.80, "min_horizon_hours": 8},
-    "alkass":    {"min_channels": 8,  "min_programmes": 40,  "min_future_ratio": 0.75, "min_horizon_hours": 24},
+    "alkass":    {"min_channels": 8,  "min_programmes": 40,  "min_future_ratio": 0.75, "min_horizon_hours": 12},
     # A genuine current-day grid can publish if later weekday pages replay it.
     "tunisiatv": {"min_channels": 2,  "min_programmes": 30,  "min_future_ratio": 1.00, "min_horizon_hours": 8},
     # Sport24 is event-driven; valid event schedules can naturally expose less

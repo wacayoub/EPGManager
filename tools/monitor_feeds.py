@@ -5,6 +5,10 @@ from collections import Counter
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
 import xml.etree.ElementTree as ET
+try:
+    from programme_authenticity import placeholder_title
+except ModuleNotFoundError:
+    from tools.programme_authenticity import placeholder_title
 
 DT_RE=re.compile(r"^(\d{12}|\d{14})(?:\s*([+-]\d{4}|Z))?")
 
@@ -47,14 +51,15 @@ def feed_rows(path):
         exact[(cid,p.get("start") or "",p.get("stop") or "",title)]+=1
         if not st or not sp or sp<=st:
             bad[cid]+=1;continue
-        if sp>now:
+        # "No schedule" sentences are not programmes: the plugin trusts this count.
+        if sp>now and not all(placeholder_title(t) for t in title.split("|")):
             future[cid]+=1;latest[cid]=max(latest.get(cid,sp),sp)
             if any((d.text or "").strip() for d in p.findall("desc")):desc[cid]+=1
     rows=[];feed=Path(path).name.replace(".xml.gz","")
     for cid,name in channels:
         fh=max(0.0,(latest[cid]-now).total_seconds()/3600) if cid in latest else 0.0
         rows.append({
-            "provider":"direct","source":feed,"id":cid,"name":name,"country":"",
+            "provider":"direct","source":feed,"id":cid,"name":name,"country":country_of(cid),
             "programmes":programmes[cid],"future_programmes":future[cid],"future_hours":round(fh,1),
             "desc_pct":round(100*desc[cid]/future[cid],1) if future[cid] else 0.0,
             "status":"OK" if future[cid]>0 else "NO_EPG",
@@ -88,11 +93,22 @@ def simple_canonical(s):
     s=re.sub(r"[._:/\\-]+"," ",s)
     return " ".join(s.split())
 
-def build_all_rows(feed_paths,reports):
+COUNTRY=re.compile(r"\.([a-z]{2})(?:@|$)")
+
+def country_of(cid):
+    """Country code of an iptv-org style ID ("SBC.sa@SD" gives "SA")."""
+    m=COUNTRY.search(cid or "")
+    return m.group(1).upper() if m else ""
+
+def build_all_rows(feed_paths,reports,fallback=False):
     direct=[];summaries=[]
     for p in feed_paths:
         if Path(p).exists():
             r,s=feed_rows(p);direct+=r;summaries.append(s)
+
+    if not fallback:
+        direct.sort(key=lambda x:(x["status"],x["provider"],x["source"],x["name"].casefold(),x["id"].casefold()))
+        return direct,summaries
 
     zero={(r.get("provider",""),r.get("source",""),r.get("id","")):r.get("reason","ZERO_FUTURE_EPG")
           for r in load_csv(reports/"arab-fallback-zero-epg-blacklist.csv")}
@@ -187,7 +203,7 @@ input{width:min(560px,95%);padding:10px 12px;border-radius:10px;border:1px solid
 table{border-collapse:collapse;width:100%;font-size:13px;background:#10172e}th,td{padding:8px;border-bottom:1px solid #222d50;text-align:left;vertical-align:top}th{position:sticky;top:116px;background:#17213f;z-index:1}
 .mono{font-family:ui-monospace,monospace;font-size:12px}.badge{padding:3px 7px;border-radius:10px;font-size:11px;white-space:nowrap}.OK,.DUPLICATE_WINNER{background:#153d2b}.BLACKLIST_ZERO,.NO_EPG,.INVALID_SOURCE{background:#5a2028}
 .DUPLICATE{background:#594515}.QUARANTINE{background:#61275c}.DIRECT_COVERED{background:#214b61}.COMPARE_ONLY{background:#41356a}a{color:#9ec5ff}.hidden{display:none}</style></head><body>
-<header><h1>EPG Source ID Monitoring</h1><div class="sub">Generated """+html.escape(generated)+""" · All direct + fallback + discovery IDs</div>
+<header><h1>EPG Source ID Monitoring</h1><div class="sub">Generated """+html.escape(generated)+""" · All IDs of the published feeds</div>
 <div class="chips">"""+cards+"""</div><input id="q" placeholder="Search channel, ID, source, reason…" oninput="apply()"></header>
 <div class="wrap"><div class="feeds">"""+feedcards+"""</div><table><thead><tr><th>Status</th><th>Country</th><th>Provider</th><th>Source</th><th>Channel</th><th>ID</th><th>Future</th><th>Hours</th><th>Desc</th><th>Winner</th><th>Covered by</th><th>Reason</th></tr></thead><tbody>"""+"".join(trs)+"""</tbody></table></div>
 <script>let status='ALL';function setStatus(s){status=s;apply()}function apply(){let q=document.getElementById('q').value.toLowerCase();document.querySelectorAll('tbody tr').forEach(r=>{let ok=(status==='ALL'||r.dataset.status===status)&&(!q||r.innerText.toLowerCase().includes(q));r.classList.toggle('hidden',!ok)})}</script>
@@ -196,8 +212,9 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:#10172e}th,t
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("feeds",nargs="+");ap.add_argument("--json",required=True);ap.add_argument("--md",required=True)
     ap.add_argument("--html");ap.add_argument("--csv");ap.add_argument("--reports-dir",default="reports")
+    ap.add_argument("--fallback-reports",action="store_true",help="Add the arab-fallback-*.csv rows. They date from 27 September 2026.")
     a=ap.parse_args();reports=Path(a.reports_dir)
-    rows,summaries=build_all_rows(a.feeds,reports);generated=datetime.now(timezone.utc).isoformat()
+    rows,summaries=build_all_rows(a.feeds,reports,a.fallback_reports);generated=datetime.now(timezone.utc).isoformat()
     out={"generated_utc":generated,"summary":{"total_ids":len(rows),"status_counts":dict(Counter(r["status"] for r in rows)),"feeds":summaries},"ids":rows}
     Path(a.json).write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     md=["# EPG Source ID Monitoring","",f"Generated: {generated}","",f"Total monitored IDs: **{len(rows)}**","",
