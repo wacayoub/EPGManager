@@ -31,7 +31,7 @@ def verify(root='.'):
             schedules.append(path.name)
             for row in events['schedule']:
                 assert row.get('timezone')=='Africa/Casablanca', 'source schedules must use Morocco local time'
-    expected={'refresh-'+name+'.yml' for name in sources}|{'daily-epg-chain.yml','epg-watchdog.yml'}
+    expected={'refresh-'+name+'.yml' for name in sources}|{'daily-epg-chain.yml','epg-watchdog.yml','web-guide-list.yml'}
     assert set(schedules)==expected, 'duplicate or missing automatic publication schedule'
     policy=json.loads((root/'config/source-schedules.json').read_text(encoding='utf-8'))
     validate_schedule_order(policy)
@@ -67,7 +67,7 @@ def verify(root='.'):
         index=[row.split('|',1)[0] for row in (root/f'feeds/{name}.txt').read_text(encoding='utf-8').splitlines() if row.strip()]
         assert len(index)==len(set(index)) and set(index)==set(ids), name+': ID index mismatch'
         assert all(p.get('channel') in set(ids) for p in tv.findall('programme')), name+': orphan programme'
-    print('UNIFIED_REPOSITORY_OK sources=13 schedules=15; gzip, XMLTV, manifests, IDs and workflow dependencies verified')
+    print('UNIFIED_REPOSITORY_OK sources=13 schedules=16; gzip, XMLTV, manifests, IDs and workflow dependencies verified')
 
 
 if __name__=='__main__':

@@ -1,0 +1,54 @@
+name: Web guide list
+
+# The channels that really have a guide in the public EPGShare files. The
+# plugin (rc110 and later) searches feeds/web-guides.txt for channels without
+# a guide. Filler grids are left out by tools/web_guide_index.py.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "10 3 * * 1,4"
+      timezone: "Africa/Casablanca"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web-guide-list
+  cancel-in-progress: false
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Read the guides and write the list
+        run: python tools/web_guide_index.py feeds/web-guides.txt
+
+      - name: Publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add feeds/web-guides.txt
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "Web guide list $(TZ=Africa/Casablanca date +%F)"
+          for n in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((n * 3))
+          done
+          echo "Could not publish the list" >&2
+          exit 1
