@@ -1,0 +1,138 @@
+EPGManager 2026.12.24-rc100
+===========================
+
+New Cinema look, on every screen:
+- Home shows one big sentence, four buttons and one coloured card per guide
+  source. LEFT and RIGHT move, UP and DOWN go from the buttons to the cards,
+  OK opens. OK on a card shows its channels.
+- The plugin has its own menus in the same look, with a short explanation on
+  each line, instead of the small windows of the receiver skin.
+
+All menus rewritten in plain words:
+- Home: Update now, My channels, Settings, Tools. The TV guide page is gone:
+  the guide of the receiver does this job.
+- Settings: five simple settings with an explanation next to them. The rest is
+  under Expert settings. Automatic repair is now a setting. The update time is
+  shown on the clock of the receiver.
+- Tools: guide sources, repaired channels, undo, check the receiver, update
+  the plugin, logs.
+- My channels, guide sources and the expert screen use the same words
+  everywhere. Developer tests were removed from the menus.
+
+rc99 (included):
+The plugin analyses and repairs by itself:
+- Before each import it checks every TV channel of the receiver, satellite
+  lists and IPTV bouquets. A channel without a guide gets the right EPG ID on
+  its own when one of your guide sources has it, the match is safe and the ID
+  is proven to have programmes. An automatic ID that has gone empty is
+  replaced the same way.
+- Worldwide names (Discovery, Cartoon Network, beIN...) are repaired only in
+  Arabic lists or on Arabic satellites: a German or Turkish channel never
+  gets the Arabic programme.
+- Channels you mapped, unmapped or ignored yourself are never changed.
+- More > Repaired channels shows what was done, More > Undo takes all of it
+  back, and the automatic repair can be turned off there.
+- The check runs as a separate low-priority process and only when your
+  channel lists or the sources changed. With 56,000 channels it takes about
+  2 minutes on a Vu+ Zero 4K; the import starts right after it.
+
+A simpler Home screen, same look as rc98:
+- The menu has four entries: Update and repair, TV guide, Channels, More.
+- The strip shows the channels with a guide and how many were repaired; the
+  last line of the grid is the automatic repair (OK lists the channels).
+- Settings, sources, system check, plugin update and logs are under More.
+  Tools that now work by themselves were removed from the menu.
+
+Faster channel recognition (all mapping screens): recognising a channel name
+takes about 8 times less work.
+
+rc98 (included):
+New Home screen:
+- The menu is now a vertical list on the left. UP / DOWN choose a page, OK
+  opens it; the number keys 1 to 6 still work from anywhere on Home.
+- One sentence at the top says if something needs attention, and the line
+  below it names the sources concerned.
+- One calm strip with the four totals, in white. A colour now always means
+  "look at this".
+- The sources are lines of a guide grid instead of eight cards. The block of
+  each line is as long as the share of its channels that have a guide.
+- RIGHT goes to the sources, UP / DOWN choose one, OK shows its channels,
+  LEFT or EXIT goes back to the menu.
+- The progress bar at the bottom only shows while an import is running.
+
+rc97 (included):
+Readable status badges on the Home screen:
+- Warning badges (OLD FEED, PARTIAL, OFFLINE, FAILED, CHECK, ...) are now
+  solid colour blocks with dark text, easy to read from the sofa.
+- GOOD stays a discreet green label, so problems stand out at once.
+- The badge is a little wider so long words are never cut.
+
+rc96 (included):
+Clearer colours (all screens, same dark blue + cyan theme):
+- The bright white line under the title and above the key bar is now a soft
+  line, the same on every screen.
+- Secondary text (counts, hints, second lines) is a little brighter, easier
+  to read from a distance.
+
+Simple MAPPING screen:
+- The selected satellite / bouquet stays highlighted when you move to the
+  channel column, and the selected channel stays highlighted when you move
+  to the EPG IDs. The active column has the bright highlight, the others a
+  soft one.
+- The highlight uses the plugin colours instead of the receiver skin blue.
+- "no EPG ID" is written in grey (the red dot stays), so long lists of
+  unmapped channels are calmer to read.
+
+rc95 (included):
+New simple MAPPING screen (the MAPPING tab opens it):
+- Three columns: satellite / bouquet -> channel -> best EPG IDs.
+  Green dot = the channel has an EPG ID, red = no EPG ID, orange = its
+  EPG ID has no programme coming, grey = you removed it.
+- OK on an EPG ID maps it. GREEN maps the best ID, YELLOW removes the EPG ID
+  (with confirmation), LEFT / RIGHT move between columns, CH+ / CH- page.
+- The EPG IDs and the current owner come from exactly the same rules as the
+  advanced screen, so both show the same result.
+- Everything is prepared in the background: no freeze when you change
+  satellite or move in a list of 900 channels.
+- BLUE (or MENU) opens the advanced Smart Mapping screen with all its tools;
+  when you come back, the simple screen reloads the changes.
+- The list appears at once from the saved mapping state; the exact check of
+  automatic mappings follows a few seconds later and updates the colours
+  without moving the cursor.
+
+Faster mapping checks (both mapping screens, auto mapping):
+- The channel identity table was checked on disk on every call (thousands of
+  times per pass); it is now checked at most every 5 seconds.
+- The provider -> country lookup is cached. Together the mapping check went
+  from about 20 s to about 4.5 s inside Enigma2 on a Vu+ Zero 4K.
+
+rc94 (included):
+- Enigma2 rewrites its lamedb on every restart without changing it. EPG
+  Manager compared the file date, so at every start it rebuilt the satellite
+  list (11k services, 4.5 MB written) and invalidated the mapping caches.
+  It now compares the file content: nothing is rebuilt when the channels
+  did not change, and the receiver starts lighter.
+
+rc93 (included):
+Faster and smoother, above all MAPPING and the ID status screen.
+Measured on a Vu+ Zero 4K with 11k satellite and 45k IPTV services:
+
+- ID status (OK on a Live source card): the screen opens at once and the
+  list fills in the background. Screen freeze went from 10-11 s to 0.3 s.
+- MAPPING: moving in the channel list no longer freezes while the EPG
+  suggestions are worked out; they are computed in the background and shown
+  as soon as they are ready. Total freeze in a 40 s session: 3.7 s -> 1.5 s.
+- Opening EPG Manager: the first-use mapping check no longer runs on the
+  screen thread (saved 1.3 s on every open) and runs once per session.
+- The receiver channel lists (up to 30 MB for big IPTV lists) are read once
+  per session and kept in RAM; they are released when EPG Manager closes
+  only if the receiver is short of memory.
+- When another plugin rewrites one bouquet (for example a live-score
+  bouquet every few minutes), only that bouquet is read again instead of
+  all bouquets; nothing is rewritten when its channels did not change.
+- New small file /etc/enigma2/epgmanager_registry_refs.json keeps the list
+  of receiver channel references, so screens no longer parse the big lists.
+- The channel reference cache now fits large receivers (it used to empty
+  itself above 50 000 services).
+
+Everything from rc92 (GUIDE tab) is unchanged.
