@@ -1,7 +1,7 @@
 # EPGManager
 
 EPGManager contains the Enigma2 plugin source and the source engine for its
-14 direct EPG feeds. GitHub Actions collects provider schedules, verifies
+13 direct EPG feeds. GitHub Actions collects provider schedules, verifies
 publication bundles and preserves the last known good feed on failure.
 The receiver downloads finished XMLTV.
 

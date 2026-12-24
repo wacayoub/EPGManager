@@ -17,14 +17,14 @@ class SourceClockTests(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads((ROOT/"config/source-schedules.json").read_text())
 
-    def test_all_sixteen_daily_targets_are_due_once(self):
+    def test_all_fifteen_daily_targets_are_due_once(self):
         late = NOW.replace(hour=20)
         due = due_tasks(self.policy, {}, late)
-        self.assertEqual(len(due), 16)
+        self.assertEqual(len(due), 15)
         sent = {r["task"]: r for r in due}
         self.assertEqual(due_tasks(self.policy, {"day": "2026-11-06", "sent": sent}, late), [])
         self.assertEqual(len(due_tasks(self.policy, {"day": "2026-11-06", "sent": sent},
-                                      late+timedelta(days=1))), 16)
+                                      late+timedelta(days=1))), 15)
 
     def test_clock_follows_morocco_civil_time(self):
         schedule = self.policy["sources"]["elcinema"]

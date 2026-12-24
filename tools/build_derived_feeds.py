@@ -29,7 +29,7 @@ DT_RE = re.compile(r"^(\d{14}|\d{12})(?:\s*([+-]\d{4}|Z))?$")
 DEFAULT_POLICY = {
     "default_source_order": [
         "morocco","alkass","tabie","tunisiatv","aljazeera","dubaiplus","shahid",
-        "rotana","sport24","osn","bein","elcinema","starzplay","stctv"
+        "rotana","osn","bein","elcinema","starzplay","stctv"
     ],
     "quality": {
         "min_future_programmes": 1,

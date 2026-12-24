@@ -10,7 +10,6 @@ Current approved primary families:
 - OSN official guide
 - Shahid / MBC live-channel data when the exact public guide/API is validated
 - Morocco direct adapters already validated in this repository
-- Sport24 only for channels whose Arabic schedule was manually validated (currently Abu Dhabi / Dubai Sports coverage)
 - ElCinema only for channels whose real schedule is returned and passes validation
 
 ## Tier B — reputable guide/operator source

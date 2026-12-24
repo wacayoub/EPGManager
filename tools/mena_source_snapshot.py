@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Exact content fingerprints for the 14 upstream XMLTV source feeds.
+"""Exact content fingerprints for the upstream XMLTV source feeds.
 
 Track the actual compressed bytes consumed by the derived MENA builder.
 A provider's calendar day is not proof of freshness; and one stale provider

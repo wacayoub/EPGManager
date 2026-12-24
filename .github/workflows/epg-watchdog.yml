@@ -45,7 +45,7 @@ jobs:
           today = now.date()
           sources = [
               "elcinema", "aljazeera", "osn", "dubaiplus", "starzplay",
-              "tunisiatv", "stctv", "alkass", "shahid", "sport24",
+              "tunisiatv", "stctv", "alkass", "shahid",
               "bein", "rotana", "morocco", "tabie",
           ]
 
@@ -154,7 +154,7 @@ jobs:
           print("source_snapshot_error=",source_snapshot_error)
           PY
 
-      # A stale provider is never a reason to restart ALL 14 sources.
+      # A stale provider is never a reason to restart ALL sources.
       # Shahid targeted retry is now manual-only: no second 15:00 scrape.
       # ElCinema/OSN/beIN/Shahid each have dedicated daily schedules.
       - name: Rebuild MENA when a validated source snapshot differs even if other providers are stale

@@ -71,7 +71,7 @@ REMOTE_SOURCES = [
 # are candidates only. EPGManager remains the sole canonical/release authority.
 SCRAPER_SOURCE_NAMES = (
     "bein", "osn", "shahid", "elcinema", "rotana", "dubaiplus",
-    "sport24", "stctv", "aljazeera", "alkass", "starzplay", "tabie",
+    "stctv", "aljazeera", "alkass", "starzplay", "tabie",
     "tunisiatv",
 )
 for _name in SCRAPER_SOURCE_NAMES:

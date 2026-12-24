@@ -171,7 +171,7 @@ class TestAllSources(unittest.TestCase):
     def test_absent_sources_are_not_green(self):
         a=run(self.root,NOW)
         self.assertEqual(a["source_count"],len(SOURCES))
-        self.assertGreaterEqual(a["source_release_blocked_count"],13)
+        self.assertGreaterEqual(a["source_release_blocked_count"],12)
 
 if __name__ == "__main__":
     unittest.main()

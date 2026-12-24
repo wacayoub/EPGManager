@@ -15,10 +15,10 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 try:
-    from tools.sport24_verified_donors import audited_donor, valid_window, overlap, timestamp
+    from tools.verified_donors import audited_donor, valid_window, overlap, timestamp
     from tools.source_feed_pack import parse_xmltv_dt
 except ModuleNotFoundError:
-    from sport24_verified_donors import audited_donor, valid_window, overlap, timestamp
+    from verified_donors import audited_donor, valid_window, overlap, timestamp
     from source_feed_pack import parse_xmltv_dt
 
 DUBAI_TV_ID = "DubaiTV.ae@SD"
