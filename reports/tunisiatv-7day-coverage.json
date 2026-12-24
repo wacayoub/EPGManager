@@ -1,40 +1,44 @@
 {
-  "checked_utc": "2026-12-24T06:42:33.628653+00:00",
+  "checked_utc": "2026-12-24T12:59:21.871474+00:00",
   "source": "tunisiatv",
   "scope": "actual final published bytes; 7 days requested where available",
   "requested_hours": 168,
-  "feed_sha256": "8c6e571093cc8392928501e77abfd330f5198fc3e8d7a330bab34729b7261ae3",
+  "feed_sha256": "5878cbdf576d4d4378ff30ddae1453b45f98aa3afd5c83baf5e501513c44963e",
   "channels": 2,
-  "channels_with_future_epg": 0,
+  "channels_with_future_epg": 2,
   "channels_with_continuous_168h": 0,
-  "latest_stop_utc": null,
+  "latest_stop_utc": "2026-12-24T22:59:00+00:00",
   "receiver_release_status": "NO_GO",
   "ids": [
     {
       "id": "ElWatania1.tn@SD",
-      "programmes_in_requested_window": 0,
-      "source_programmes": 0,
+      "programmes_in_requested_window": 12,
+      "source_programmes": 12,
       "viewer_reported_programmes": 0,
       "automatic_fallback_programmes": 0,
       "smart_estimated_programmes": 0,
-      "programmes_by_start_date_local": {},
-      "last_stop_utc": null,
-      "remaining_max_hours": 0,
-      "uncovered_minutes_in_168h": 10080.0,
-      "status": "NO_FUTURE_EPG"
+      "programmes_by_start_date_local": {
+        "2026-12-24": 12
+      },
+      "last_stop_utc": "2026-12-24T22:59:00+00:00",
+      "remaining_max_hours": 9.99,
+      "uncovered_minutes_in_168h": 9491.36,
+      "status": "PARTIAL_REQUESTED_WINDOW"
     },
     {
       "id": "ElWatania2.tn@SD",
-      "programmes_in_requested_window": 0,
-      "source_programmes": 0,
+      "programmes_in_requested_window": 13,
+      "source_programmes": 13,
       "viewer_reported_programmes": 0,
       "automatic_fallback_programmes": 0,
       "smart_estimated_programmes": 0,
-      "programmes_by_start_date_local": {},
-      "last_stop_utc": null,
-      "remaining_max_hours": 0,
-      "uncovered_minutes_in_168h": 10080.0,
-      "status": "NO_FUTURE_EPG"
+      "programmes_by_start_date_local": {
+        "2026-12-24": 13
+      },
+      "last_stop_utc": "2026-12-24T22:59:00+00:00",
+      "remaining_max_hours": 9.99,
+      "uncovered_minutes_in_168h": 9491.36,
+      "status": "PARTIAL_REQUESTED_WINDOW"
     }
   ]
 }
