@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Draw the pictures of the plugin (rc112, glass over the TV): home_art.py <folder>.
+"""Draw the pictures of the plugin (since rc112, glass over the TV): home_art.py <folder>.
 
 White, grey and one accent; the states of a channel have a sign and a colour
 (the same colours as in ui/theme.py). Our own drawings: no channel logo is shipped.
@@ -137,6 +137,123 @@ def satellite():
     return sheet.rotate(-20, resample=Image.BICUBIC, center=(88 * X, 53 * X)).resize((w, h), Image.LANCZOS)
 
 
+FLAGS = {                               # stripes: "v" side by side, "h" one under the other
+    "france": "v 0055A4 FFFFFF EF4135", "italy": "v 009246 FFFFFF CE2B37", "belgium": "v 111111 FAE042 ED2939",
+    "romania": "v 002B7F FCD116 CE1126", "ireland": "v 169B62 FFFFFF FF883E", "canada": "v D52B1E FFFFFF FFFFFF D52B1E",
+    "germany": "h 111111 DD0000 FFCE00", "netherlands": "h AE1C28 FFFFFF 21468B", "austria": "h ED2939 FFFFFF ED2939",
+    "bulgaria": "h FFFFFF 00966E D62612", "hungary": "h CE2939 FFFFFF 477050", "croatia": "h FF0000 FFFFFF 171796",
+    "slovenia": "h FFFFFF 005DA4 ED1C24", "slovakia": "h FFFFFF 0B4EA2 EE1C25", "serbia": "h C6363C 0C4076 FFFFFF",
+    "poland": "h FFFFFF DC143C", "czech_republic": "h FFFFFF D7141A", "argentina": "h 74ACDF FFFFFF 74ACDF",
+    "spain": "h AA151B F1BF00 F1BF00 AA151B", "india": "h FF9933 FFFFFF 138808", "portugal": "v 006600 006600 FF0000 FF0000 FF0000",
+    "greece": "h 0D5EAF FFFFFF 0D5EAF FFFFFF 0D5EAF FFFFFF 0D5EAF FFFFFF 0D5EAF",
+    "usa": "h " + "B22234 FFFFFF " * 6 + "B22234", "switzerland": "h D52B1E", "turkey": "h E30A17", "brazil": "h 009C3B",
+    "sweden": "h 006AA7", "denmark": "h C60C30", "norway": "h BA0C2F", "finland": "h FFFFFF",
+    "united_kingdom": "h 012169", "australia": "h 012169", "new_zealand": "h 012169",
+    "arabic": "h 39404E", "world": "h 39404E", "tips": "h FFB199",
+}
+NORDIC = {"sweden": ("FECC00",), "denmark": ("FFFFFF",), "norway": ("FFFFFF", "00205B"), "finland": ("003580",)}
+
+
+def star(draw, x, y, r, fill, points=5):
+    draw.polygon([(x + (r if k % 2 == 0 else r * 0.42) * math.sin(math.pi * k / points),
+                   y - (r if k % 2 == 0 else r * 0.42) * math.cos(math.pi * k / points)) for k in range(2 * points)], fill=fill)
+
+
+def flag(name):
+    """A small, simple flag: coats of arms are only hinted at."""
+    w, h = 540, 360
+    way, tints = FLAGS[name].split()[0], ["#" + c for c in FLAGS[name].split()[1:]]
+    im = Image.new("RGBA", (w, h))
+    draw = ImageDraw.Draw(im)
+    for k, tint in enumerate(tints):
+        a, b = k / float(len(tints)), (k + 1) / float(len(tints))
+        draw.rectangle((w * a, 0, w * b, h) if way == "v" else (0, h * a, w, h * b), fill=tint)
+    disc = lambda x, y, r, fill: draw.ellipse((x - r, y - r, x + r, y + r), fill=fill)
+
+    def jack(w, h):
+        for tint, wide in (("#FFFFFF", h // 5), ("#C8102E", h // 14)):
+            part = Image.new("RGBA", (w, h))
+            pen = ImageDraw.Draw(part)
+            pen.line((0, 0, w, h), fill=tint, width=wide)
+            pen.line((0, h, w, 0), fill=tint, width=wide)
+            im.alpha_composite(part)
+        for tint, wide in (("#FFFFFF", h // 3), ("#C8102E", h // 5)):
+            draw.rectangle((w / 2 - wide / 2, 0, w / 2 + wide / 2, h), fill=tint)
+            draw.rectangle((0, h / 2 - wide / 2, w, h / 2 + wide / 2), fill=tint)
+    for tint, wide in zip(NORDIC.get(name, ()), (80, 40)):
+        wide = wide if name != "finland" else 96
+        draw.rectangle((190 - wide / 2, 0, 190 + wide / 2, h), fill="#" + tint)
+        draw.rectangle((0, 180 - wide / 2, w, 180 + wide / 2), fill="#" + tint)
+    if name == "united_kingdom":
+        jack(w, h)
+    elif name in ("australia", "new_zealand"):
+        jack(w // 2, h // 2)
+        tint = "#FFFFFF" if name == "australia" else "#C8102E"
+        for x, y in ((410, 70), (410, 290), (350, 170), (475, 150)):
+            star(draw, x, y, 34, tint)
+        if name == "australia":
+            star(draw, 135, 272, 52, tint, 7)
+    elif name == "switzerland":
+        draw.rectangle((160, 145, 380, 215), fill="#FFFFFF")
+        draw.rectangle((235, 70, 305, 290), fill="#FFFFFF")
+    elif name == "turkey":
+        disc(200, 180, 96, "#FFFFFF")
+        disc(224, 180, 77, "#E30A17")
+        star(draw, 336, 180, 48, "#FFFFFF")
+    elif name == "czech_republic":
+        draw.polygon((0, 0, 270, 180, 0, 360), fill="#11457E")
+    elif name == "greece":
+        draw.rectangle((0, 0, 200, 200), fill="#0D5EAF")
+        draw.rectangle((0, 80, 200, 120), fill="#FFFFFF")
+        draw.rectangle((80, 0, 120, 200), fill="#FFFFFF")
+    elif name == "usa":
+        draw.rectangle((0, 0, 230, 194), fill="#3C3B6E")
+        for k in range(9):
+            star(draw, 40 + k % 3 * 75, 36 + k // 3 * 61, 22, "#FFFFFF")
+    elif name == "brazil":
+        draw.polygon((270, 36, 500, 180, 270, 324, 40, 180), fill="#FFDF00")
+        disc(270, 180, 84, "#002776")
+    elif name == "canada":
+        star(draw, 270, 176, 96, "#D52B1E", 7)
+        draw.rectangle((262, 230, 278, 300), fill="#D52B1E")
+    elif name == "portugal":
+        disc(216, 180, 66, "#FFCC00")
+        disc(216, 180, 34, "#FF0000")
+    elif name == "spain":
+        draw.rounded_rectangle((120, 135, 190, 225), 20, fill="#AA151B")
+    elif name == "argentina":
+        disc(270, 180, 44, "#F6B40E")
+    elif name == "india":
+        draw.ellipse((222, 132, 318, 228), outline="#000080", width=12)
+    elif name in ("slovakia", "slovenia", "serbia", "croatia"):
+        x, y = {"slovakia": (180, 180), "slovenia": (150, 120), "serbia": (190, 170), "croatia": (270, 180)}[name]
+        draw.rounded_rectangle((x - 58, y - 72, x + 58, y + 72), 30, fill="#FFFFFF")
+        draw.rounded_rectangle((x - 48, y - 62, x + 48, y + 62), 24, fill="#005DA4" if name == "slovenia" else "#D7263D")
+    elif name == "arabic":                  # a dish
+        draw.pieslice((130, 60, 390, 320), 45, 225, fill=WHITE)
+        draw.line((260, 190, 370, 80), fill=WHITE, width=20)
+        disc(370, 80, 26, ACCENT)
+    elif name == "world":
+        for box in ((150, 60, 390, 300), (215, 60, 325, 300)):
+            draw.ellipse(box, outline=WHITE, width=16)
+        draw.line((150, 180, 390, 180), fill=WHITE, width=16)
+    elif name == "tips":
+        star(draw, 270, 188, 130, DARK)
+    corner = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(corner).rounded_rectangle((0, 0, w - 1, h - 1), 60, fill=255)
+    im.putalpha(corner)
+    return im.resize((90, 60), Image.LANCZOS)
+
+
+def switch(on):
+    im = Image.new("RGBA", (66 * X, 36 * X), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+    draw.rounded_rectangle((0, 0, 66 * X - 1, 36 * X - 1), 18 * X, fill=(111, 220, 160, 255) if on else (98, 104, 117, 255))
+    x = (34 if on else 4) * X
+    draw.ellipse((x, 4 * X, x + 28 * X, 32 * X), fill=(DARK if on else (225, 228, 233)) + (255,))
+    return im.resize((66, 36), Image.LANCZOS)
+
+
 if __name__ == "__main__":
     save = lambda name, image: image.save("%s/%s.png" % (sys.argv[1], name), optimize=True)
     glass, full, idle = WHITE + (24,), WHITE + (255,), WHITE + (70,)
@@ -164,3 +281,14 @@ if __name__ == "__main__":
         save("sign_" + kind, sign(kind))
     save("chip", shape(205, 46, 23, glass))
     save("chip_on", shape(205, 46, 23, full))
+    for name in FLAGS:
+        save("flag_" + name, flag(name))
+    save("switch_on", switch(True))
+    save("switch_off", switch(False))
+    plate = (10, 8, 92, 58)
+    for name, w, h, dark in (("country", 420, 74, None), ("source", 640, 74, plate)):
+        save(name, shape(w, h, 14, glass, plate=dark))
+        save(name + "_on", shape(w, h, 14, full, plate=dark))
+        save(name + "_idle", shape(w, h, 14, WHITE + (56,), full, 3, plate=dark))
+    save("panel", shape(624, 830, 22, WHITE + (20,)))
+    save("show", shape(580, 78, 12, WHITE + (20,), plate=(8, 11, 92, 56)))
