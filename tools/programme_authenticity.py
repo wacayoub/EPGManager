@@ -54,14 +54,27 @@ def normalize_label(value):
     return re.sub(r"[\W_]+", "", str(value or "").casefold(), flags=re.UNICODE)
 
 
+# "No schedule" sentences that providers send as if they were programmes.
+# Shahid sends the first one for about 30 channels, one row of 24 h per day.
+UNAVAILABLE_TITLES = (
+    "جدول البرامج غير متاح", "جدول البرامج غير متوفر",
+    "دليل البرامج غير متاح", "دليل البرامج غير متوفر",
+    "الجدول غير متوفر", "الجدول غير متاح",
+    "program guide not available", "programme guide not available",
+    "program schedule not available", "programme schedule not available",
+    "schedule not available", "epg not available", "no epg available",
+    "no program information", "no programme information",
+    "no information available",
+)
+
+
 def placeholder_title(title, channel_names=()):
     """Reject explicit filler and long exact channel labels, not real repeats."""
     normalized = normalize_label(title)
     folded = re.sub(r"\s+", " ", str(title or "")).strip().casefold()
     return (generated_placeholder(title)
             or folded == "program guide"
-            or any(phrase in folded for phrase in
-                   ("program guide not available", "epg not available", "دليل البرامج غير متوفر"))
+            or any(phrase in folded for phrase in UNAVAILABLE_TITLES)
             or (len(normalized) >= 7 and normalized in
                 {normalize_label(name) for name in channel_names}))
 
@@ -84,6 +97,30 @@ def clean_programme(node, channel_names=()):
         if any(phrase in (desc.text or "").casefold() for phrase in UNAVAILABLE_DESCRIPTIONS):
             result.remove(desc)
     return result
+
+
+_NAME_NOISE = {"hd", "sd", "uhd", "fhd", "4k", "tv", "channel", "live", "قناة"}
+
+
+def _tokens(value):
+    return {t for t in re.findall(r"[^\W_]+", str(value or "").casefold(), flags=re.UNICODE)
+            if t not in _NAME_NOISE}
+
+
+def channel_name_rows(titles, channel_names=()):
+    """Positions of rows that only repeat the channel's own name.
+
+    Some STC guides hold one title for the whole week ("MTV" on MTV Lebanon).
+    Such a guide says nothing, and it must not win over a real one. Rows are
+    given up only when they make up at least 80 % of a guide of 10 rows or
+    more, so a real programme named like its channel stays.
+    """
+    names = set()
+    for name in channel_names:
+        names |= _tokens(name)
+    titles = list(titles)
+    rows = [i for i, title in enumerate(titles) if _tokens(title) and _tokens(title) <= names]
+    return rows if len(titles) >= 10 and len(rows) >= 0.8 * len(titles) else []
 
 
 def strict_arabic_channel(cid):

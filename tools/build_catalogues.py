@@ -290,73 +290,15 @@ build_osn_catalogue("en","osn_en.channels.xml")
 choose("shahid",["shahid.mbc.net"],arabic_only=True)
 choose("rotana",["rotana.net"],arabic_only=True)
 
-# Full-source mode for the beIN feed. Al Kass is intentionally excluded here:
-# it has its own direct official source (tools/alkass_source.py), so keeping the
-# same IDs in beIN creates duplicate ownership and misleading 0-EPG warnings.
-# Obsolete services such as beIN Sports NBA are also excluded. AFC temporary
-# feeds remain excluded.
+# beIN feed. tools/bein_live_catalogue.py reads the official guide and names
+# every slot by its logo: it is the only source for the slots of bein.com. The
+# checked-in upstream catalogue keeps old slot numbers (Fatafeat had become
+# Bloomberg, Food Network had become HGTV...), so without the live page only the
+# channels beIN names itself are taken from it. Obsolete services such as beIN
+# Sports NBA and the temporary AFC feeds are excluded.
 BEIN_ZERO_EPG_EXCLUDE = {
     "beINSportsNBA.qa@SD",
 }
-
-BEIN_SITE_ID_OVERRIDES_AR = {
-    ("bein.com", "entertainment#8"): ("beINBoxOffice1.qa@SD", "beIN BOX OFFICE 1"),
-    ("bein.com", "entertainment#30"): ("beINBoxOffice2.qa@SD", "beIN BOX OFFICE 2"),
-}
-
-BEIN_SITE_ID_OVERRIDES_EN = {
-    ("bein.com", "entertainment#8"): ("beINBoxOffice1.qa@SD", "beIN BOX OFFICE 1"),
-    # The official English beIN guide uses a different channel slot from AR.
-    ("bein.com", "entertainment#31"): ("beINBoxOffice2.qa@SD", "beIN BOX OFFICE 2"),
-}
-
-BEIN_PACKAGE_DISPLAY_OVERRIDES = {
-    "AlJazeeraDocumentary.qa@SD": "Al Jazeera Documentary",
-    "Baraem.qa@SD": "Baraem",
-    "BeJunior.qa@SD": "beJunior",
-    "BloombergTV.us@MiddleEast": "Bloomberg",
-    "CBeebiesMiddleEast.uk@SD": "CBeebies Middle East",
-    "ClubMTVEurope.uk@SD": "Club MTV Europe",
-    "CNNArabic.ae@SD": "CNN Arabic",
-    "EuronewsEnglish.fr@SD": "Euronews English",
-    "Fatafeat.ae@SD": "Fatafeat",
-    "FoodNetworkEMEA.us@SD": "Food Network",
-    "FoxActionMoviesMENA.hk@SD": "Fox Action Movies MENA",
-    "FoxArabia.ae@SD": "Fox Arabia",
-    "FoxMoviesMiddleEast.us@SD": "Fox Movies Middle East",
-    "HGTVArabia.us@SD": "HGTV Arabia",
-    "JeemTV.qa@SD": "Jeem TV",
-    "MTV80s.uk@SD": "MTV 80s",
-    "MTV90s.uk@SD": "MTV 90s",
-    "StarMoviesMiddleEast.ae@SD": "Star Movies Middle East",
-    "StarWorldMiddleEast.ae@SD": "Star World Middle East",
-}
-
-BEIN_CANONICAL_NAME_IDS = {
-    "jeem": "JeemTV.qa@SD",
-    "jeemtv": "JeemTV.qa@SD",
-    "baraem": "Baraem.qa@SD",
-    "baraemtv": "Baraem.qa@SD",
-    "bejunior": "BeJunior.qa@SD",
-    "cbeebies": "CBeebiesMiddleEast.uk@SD",
-    "cbeebiesmiddleeast": "CBeebiesMiddleEast.uk@SD",
-}
-
-# Verified against the live official beIN guide on 2026-09-27.
-# The page's href labels are stale/repeated for several rows, so Kids channels
-# must be pinned by schedule-bearing slot, not by the displayed link label.
-BEIN_LIVE_KIDS_AR = {
-    "entertainment#16": ("BeJunior.qa@SD", "beJunior"),
-    "entertainment#32": ("JeemTV.qa@SD", "Jeem TV"),
-    "entertainment#33": ("Baraem.qa@SD", "Baraem"),
-}
-BEIN_LIVE_KIDS_EN = {
-    "entertainment#23": ("BeJunior.qa@SD", "beJunior"),
-    "entertainment#24": ("JeemTV.qa@SD", "Jeem TV"),
-    "entertainment#25": ("Baraem.qa@SD", "Baraem"),
-}
-
-
 
 def _bein_norm_name(value: str) -> str:
     raw="".join(ch.lower() for ch in (value or "") if ch.isalnum())
@@ -406,13 +348,12 @@ def build_bein():
     # First pass: collect canonical name->ID mappings already known in the
     # Arabic MENA catalogues.
     known_name_to_id={}
-    # Prefer the official full beIN TV guide supplied by the user for both
-    # Sports and Entertainment. beinsports.com remains a sports-only fallback.
     selected_files=[
         ("bein.com",OUT/"bein_live_ar.channels.xml",0),
         ("bein.com",ROOT/"bein.com"/"bein.com_ar.channels.xml",1),
         ("beinsports.com",ROOT/"beinsports.com"/"beinsports.com_mena-ar.channels.xml",2),
     ]
+    live=(OUT/"bein_live_ar.channels.xml").exists() and (OUT/"bein_live_en.channels.xml").exists()
     parsed=[]
     for site,p,rank in selected_files:
         if not p.exists():
@@ -433,33 +374,12 @@ def build_bein():
                 continue
             cid=(ch.get("xmltv_id") or "").strip()
             name=(ch.text or "").strip()
-            # The live beIN HTML repeats incorrect href labels across many
-            # entertainment rows. Use the live catalogue only for the three
-            # Kids slots verified by their actual schedules; all other services
-            # continue to use the stable static/canonical catalogues.
             name_key=_bein_norm_name(name)
-            if p == OUT/"bein_live_ar.channels.xml":
-                forced_live=BEIN_LIVE_KIDS_AR.get(sid)
-                if not forced_live:
+            if p != OUT/"bein_live_ar.channels.xml" and site == "bein.com":
+                if live or not name_key.startswith("beinm") and not name_key.startswith("beins"):
                     continue
-                cid,name=forced_live
-                name_key=_bein_norm_name(name)
-            else:
-                # Never keep a static service on a slot now occupied by a
-                # verified live Kids channel (notably Star World on old #16).
-                if site == "bein.com" and sid in BEIN_LIVE_KIDS_AR:
-                    continue
-                forced=BEIN_SITE_ID_OVERRIDES_AR.get((site,sid))
-                if forced:
-                    cid,name=forced
-                    name_key=_bein_norm_name(name)
-                elif not cid:
-                    cid=fallback_by_site.get((site,sid),"")
             if not cid:
-                cid=BEIN_CANONICAL_NAME_IDS.get(name_key,"")
-            if cid in BEIN_PACKAGE_DISPLAY_OVERRIDES:
-                name=BEIN_PACKAGE_DISPLAY_OVERRIDES[cid]
-                name_key=_bein_norm_name(name)
+                cid=fallback_by_site.get((site,sid),"")
             if cid and name:
                 known_name_to_id.setdefault(name_key,cid)
             parsed.append((site,rank,p.name,ch,sid,cid,name))
@@ -476,22 +396,10 @@ def build_bein():
         node.set("xmltv_id",cid)
 
         service_key=_bein_norm_name(name)
-        # Keep beIN-owned services plus canonical package partners, but never
-        # duplicate Al Kass here: Al Kass 1-8 are owned by the dedicated
-        # official `alkass` source.
-        is_bein_owned=service_key.startswith("bein")
-        is_alkass=service_key.startswith("alkass")
-        is_canonical_partner=(not generated and bool(cid))
-        if is_alkass:
-            continue
-        if not (is_bein_owned or is_canonical_partner):
+        # Keep beIN-owned services plus the package partners with a canonical ID.
+        if not (service_key.startswith("bein") or not generated):
             continue
         if "afc" in service_key or "afc" in cid.casefold():
-            continue
-        # The checked-in static Arabic catalogue contains a stale
-        # entertainment#23 "beINJUNIOR" row. Ignore only that stale fallback;
-        # never suppress the live-discovered beJunior service.
-        if filename == "bein.com_ar.channels.xml" and sid == "entertainment#23" and service_key == "beinjunior":
             continue
         if cid in BEIN_ZERO_EPG_EXCLUDE:
             continue
@@ -516,7 +424,6 @@ def build_bein():
         old=unique_by_id.get(cid)
         if old is None or pref < old[0]:
             unique_by_id[cid]=(pref,service_key,ch)
-    winning_keys={row[1] for row in unique_by_id.values()}
 
     root=ET.Element("channels")
     for cid in sorted(unique_by_id,key=str.casefold):
@@ -544,45 +451,33 @@ def build_bein():
             name=(ch.text or "").strip()
             if not sid:
                 continue
-            if p == OUT/"bein_live_en.channels.xml":
-                forced_live=BEIN_LIVE_KIDS_EN.get(sid)
-                if not forced_live:
-                    continue
-                _,name=forced_live
-            else:
-                if site == "bein.com" and sid in BEIN_LIVE_KIDS_EN:
-                    continue
-                forced=BEIN_SITE_ID_OVERRIDES_EN.get((site,sid))
-                if forced:
-                    _,name=forced
             key=_bein_norm_name(name)
-            canonical_id=BEIN_CANONICAL_NAME_IDS.get(key)
-            if key not in winning_keys and canonical_id not in unique_by_id:
-                continue
             if "afc" in key:
                 continue
-            node=ET.fromstring(ET.tostring(ch,encoding="utf-8"))
             if p == OUT/"bein_live_en.channels.xml":
-                mapped_id = BEIN_LIVE_KIDS_EN[sid][0]
-            else:
-                mapped_id = best[key][1] if key in best else BEIN_CANONICAL_NAME_IDS.get(key)
-            if not mapped_id:
+                mapped_id=(ch.get("xmltv_id") or "").strip()
+            elif site == "bein.com" and live:
                 continue
+            else:
+                mapped_id=best[key][1] if key in best else ""
+            if mapped_id not in unique_by_id:
+                continue
+            node=ET.fromstring(ET.tostring(ch,encoding="utf-8"))
             node.set("xmltv_id",mapped_id)
             pref=(rank,p.name)
-            if key not in en_best or pref<en_best[key][0]:
-                en_best[key]=(pref,node)
+            if mapped_id not in en_best or pref<en_best[mapped_id][0]:
+                en_best[mapped_id]=(pref,node)
 
     en_root=ET.Element("channels")
-    for key in sorted(en_best,key=lambda k:(en_best[k][1].get("xmltv_id") or "").casefold()):
-        en_root.append(ET.fromstring(ET.tostring(en_best[key][1],encoding="utf-8")))
+    for cid in sorted(en_best,key=str.casefold):
+        en_root.append(ET.fromstring(ET.tostring(en_best[cid][1],encoding="utf-8")))
     ET.indent(en_root,space="  ")
     en_path=OUT/"bein_en.channels.xml"
     en_path.write_bytes(ET.tostring(en_root,encoding="utf-8",xml_declaration=True))
 
     import json
     audit={
-        "scope":"beIN MENA official package: bein.com AR+EN primary, beinsports.com fallback; Al Kass delegated to dedicated official source; obsolete NBA and AFC excluded",
+        "scope":"beIN MENA official package: bein.com AR+EN primary, beinsports.com fallback; slots named by their logo; obsolete NBA and AFC excluded",
         "source_priority":["bein.com live-discovered AR+EN","bein.com static fallback","beinsports.com MENA fallback"],
         "source_entries":source_counts,
         "catalogue_ids":len(root),
@@ -592,7 +487,6 @@ def build_bein():
         "generated_ids":sorted(generated_ids,key=str.casefold),
         "zero_epg_policy":"retain valid beIN MENA IDs",
         "third_party_package_channels":"retained when canonical XMLTV ID exists",
-        "alkass":"excluded_from_bein_use_dedicated_alkass_source",
         "obsolete_ids":["beINSportsNBA.qa@SD"],
         "afc":"excluded",
     }

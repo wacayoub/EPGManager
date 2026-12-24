@@ -21,6 +21,11 @@ import xml.etree.ElementTree as ET
 
 import requests
 
+try:
+    from xml_text import clean_tree
+except ModuleNotFoundError:
+    from tools.xml_text import clean_tree
+
 API_BASE = "https://epg.aws.playco.com/api/v1.1"
 UA = (
     "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 "
@@ -468,7 +473,7 @@ def main() -> int:
         root, stats = build_xml(channel_rows, event_rows, lang=args.lang, index=index, hours=args.hours)
         ET.indent(root, space="  ")
         Path(args.output).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.output).write_bytes(ET.tostring(root, encoding="utf-8", xml_declaration=True))
+        Path(args.output).write_bytes(ET.tostring(clean_tree(root), encoding="utf-8", xml_declaration=True))
         report.update(meta)
         report.update(stats)
         report["channel_catalogue"] = [

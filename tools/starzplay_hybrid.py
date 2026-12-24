@@ -19,6 +19,11 @@ import xml.etree.ElementTree as ET
 
 import requests
 
+try:
+    from xml_text import clean_tree
+except ModuleNotFoundError:
+    from tools.xml_text import clean_tree
+
 AR = re.compile(r"[\u0600-\u06ff]")
 
 
@@ -375,7 +380,7 @@ def main() -> int:
     stats["translations_cached"] = len(translation_cache)
     ET.indent(out, space="  ")
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.output).write_bytes(ET.tostring(out, encoding="utf-8", xml_declaration=True))
+    Path(args.output).write_bytes(ET.tostring(clean_tree(out), encoding="utf-8", xml_declaration=True))
     Path(args.report).parent.mkdir(parents=True, exist_ok=True)
     Path(args.report).write_text(json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in stats.items() if k not in {"profiles", "samples"}}, ensure_ascii=False))

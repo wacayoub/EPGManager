@@ -7,13 +7,20 @@ from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import re
+import time
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
 import requests
-from bs4 import BeautifulSoup
 
-BASE="https://dirorigin.alkass.net/tvguide"
+try:
+    from programme_authenticity import placeholder_title
+except ModuleNotFoundError:
+    from tools.programme_authenticity import placeholder_title
+
+BASE="https://www.alkass.net/schedule"
+# The site was rebuilt in December 2026: its schedule page reads this service.
+API="https://shoofapi.alkass.net/Mix/tv-guide-web.php"
 TZ=ZoneInfo("Asia/Qatar")
 UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36 EPGManager-AlKass/1.0"
 CHANNELS=[
@@ -26,49 +33,48 @@ CHANNELS=[
  ("AlkassSeven.qa@SD","Al Kass 7"),
  ("AlkassEight.qa@SD","Al Kass 8"),
 ]
-TIME_RE=re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+KEYS=("one","two","three","four","five","six","seven","eight")
 
 
 def lang_for(text:str)->str:
     return "ar" if re.search(r"[\u0600-\u06ff]",text or "") else "en"
 
 
-def parse_page(session, url, date):
-    r=session.get(url,timeout=30,headers={"Referer":"https://dirorigin.alkass.net/"})
-    r.raise_for_status()
-    s=BeautifulSoup(r.text,"html.parser")
-    tables=s.select("table.team-result")
-    if len(tables)<8:
-        raise RuntimeError(f"Al Kass expected >=8 schedule tables, got {len(tables)}")
-    out={}
-    for idx,(cid,name) in enumerate(CHANNELS):
-        items=[]
-        for tr in tables[idx].select("tr"):
-            tnode=tr.select_one(".tv-prog-time")
-            if not tnode:
-                continue
-            time_txt=" ".join(tnode.stripped_strings).strip()
-            if not TIME_RE.match(time_txt):
-                continue
-            # Title is the row text minus the dedicated time cell.
-            title_parts=[]
-            for cell in tr.find_all(["td","th"],recursive=False):
-                if "tv-prog-time" in (cell.get("class") or []):
-                    continue
-                txt=" ".join(cell.stripped_strings).strip()
-                if txt:
-                    title_parts.append(txt)
-            title=" ".join(title_parts).strip()
-            if not title:
-                full=" ".join(tr.stripped_strings)
-                title=full.replace(time_txt,"").strip(" |-")
-            if not title or title.lower()=="schedule not available":
-                continue
-            hh,mm=map(int,time_txt.split(":"))
-            start=datetime(date.year,date.month,date.day,hh,mm,tzinfo=TZ)
-            items.append({"title":title,"start":start})
-        out[cid]=items
-    return out
+def parse_rows(payload, dates):
+    """Programmes of one channel for the given Qatar dates, with their own times."""
+    items=[]
+    for row in payload or []:
+        title=" ".join(str(row.get("name") or "").split())
+        if not title or placeholder_title(title):
+            continue
+        try:
+            start=datetime.strptime(row["start_time"],"%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+            stop=datetime.strptime(row["end_time"],"%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+        except (KeyError,TypeError,ValueError):
+            continue
+        # The service answers with today's grid when it does not know the day.
+        if start.date() not in dates or not timedelta(0)<stop-start<=timedelta(hours=12):
+            continue
+        items.append({"title":title,"start":start,"stop":stop,
+                      "desc":" ".join(str(row.get("body") or "").split())})
+    return items
+
+
+def fetch_channel(session, key, dates):
+    rows=[];errors=[]
+    for params in ({"channel_name":key},{"channel_name":key,"day":"next"}):
+        for attempt in range(3):
+            try:
+                r=session.get(API,params=params,timeout=30)
+                r.raise_for_status()
+                rows+=parse_rows(r.json(),dates)
+                break
+            except (requests.RequestException,ValueError) as exc:
+                if attempt==2:
+                    errors.append(type(exc).__name__)
+                else:
+                    time.sleep(2*(attempt+1))
+    return rows,errors
 
 
 def main()->int:
@@ -78,8 +84,7 @@ def main()->int:
     sess=requests.Session()
     sess.headers.update({"User-Agent":UA,"Accept-Language":"ar,en;q=0.8"})
 
-    day0=parse_page(sess,BASE,today)
-    day1=parse_page(sess,BASE+"?day=next",tomorrow)
+    fetched={cid:fetch_channel(sess,key,(today,tomorrow)) for (cid,_),key in zip(CHANNELS,KEYS)}
 
     root=ET.Element("tv",{"generator-info-name":"EPGManager Al Kass direct","generator-info-url":BASE})
     cat=ET.Element("channels")
@@ -94,9 +99,9 @@ def main()->int:
             "provider_official_schedule_days":2,
             "third_day_not_published_by_official_guide":True,
             "synthetic_programmes_added":0,
-            "last_programme_stop_is_inferred_if_no_next_start":True}
+            "last_programme_stop_is_inferred_if_no_next_start":False}
     for cid,name in CHANNELS:
-        rows=(day0.get(cid) or [])+(day1.get(cid) or [])
+        rows,errors=fetched[cid]
         rows.sort(key=lambda x:x["start"])
         # remove exact duplicates
         ded=[]
@@ -108,10 +113,9 @@ def main()->int:
         kept=0
         for i,x in enumerate(ded):
             start=x["start"]
+            stop=x["stop"]
             if i+1<len(ded):
-                stop=ded[i+1]["start"]
-            else:
-                stop=min(start+timedelta(hours=3),datetime.combine(tomorrow+timedelta(days=1),datetime.min.time(),tzinfo=TZ))
+                stop=min(stop,ded[i+1]["start"])
             if stop<=start:
                 continue
             p=ET.SubElement(root,"programme",{
@@ -120,18 +124,21 @@ def main()->int:
                 "stop":stop.strftime("%Y%m%d%H%M%S %z"),
             })
             ET.SubElement(p,"title",{"lang":lang_for(x["title"])}).text=x["title"]
+            if x["desc"]:
+                ET.SubElement(p,"desc",{"lang":lang_for(x["desc"])}).text=x["desc"]
             kept+=1; report["programmes"]+=1
         verified_last_start = max((x["start"] for x in ded),default=None)
         report["channels"][cid]={
             "name":name,"programmes":kept,
-            "today":len(day0.get(cid) or []),
-            "tomorrow":len(day1.get(cid) or []),
+            "today":sum(x["start"].date()==today for x in ded),
+            "tomorrow":sum(x["start"].date()==tomorrow for x in ded),
             "last_verified_start_qatar":verified_last_start.isoformat() if verified_last_start else None,
             "native_last_start_horizon_hours":(
                 round(max(0.0,(verified_last_start-now).total_seconds()/3600.0),2)
                 if verified_last_start else 0.0
             ),
             "provider_third_day_unknown":True,
+            "errors":errors,
         }
 
     Path("output/source-build").mkdir(parents=True,exist_ok=True)

@@ -79,6 +79,11 @@ COMPETITION_AR = {
 }
 
 ARABIC_NATIVE_PACKAGE_IDS = {
+    "AlJazeera.qa@Arabic",
+    "AlArabyTV.qa@SD",
+    "TRTArabi.tr@SD",
+    "France24.fr@Arabic",
+    "CartoonNetworkArabic.ae@SD",
     "AlJazeeraDocumentary.qa@SD",
     "Baraem.qa@SD",
     "BeJunior.qa@SD",

@@ -352,7 +352,7 @@ PY
     # The adapter uses batch-per-UTC-day endpoints (~5 HTTP requests) and
     # preserves original STC rows. Per-ID content quality is audited AFTER
     # the accepted published bytes are SHA-pinned below.
-    python tools/stctv_source.py --output output/source-build/stctv.raw.xml --report reports/stctv-scrape.json --id-index feeds/mena.txt --window-hours "$HOURS" --delay 0.2 --max-channels 0 --profile all || true
+    python tools/stctv_source.py --output output/source-build/stctv.raw.xml --report reports/stctv-scrape.json --own-index feeds/stctv.txt --id-index feeds/mena.txt --window-hours "$HOURS" --delay 0.2 --max-channels 0 --profile all || true
     [ -s output/source-build/stctv.raw.xml ] || empty_xml output/source-build/stctv.raw.xml
     pack_source stctv output/source-build/stctv.raw.xml "" || true
     ;;
