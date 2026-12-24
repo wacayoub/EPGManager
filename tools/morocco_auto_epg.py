@@ -11,10 +11,10 @@ except ModuleNotFoundError:
 # channel otherwise had an 8-9 h hole every day). HD2/HD3 keep the reported
 # Grand Format loop.
 SERVICES = {
-    'Arryadia_HD': ('[Auto] برامج الرياضية', 2),
-    'AFLAM.ma': ('[Auto] برامج قناة السابعة AFLAM', 3),
-    'Arryadia_HD1': ('[Auto] برامج الرياضية HD1', 2),
-    'Arryadia_TNT': ('[Auto] برامج الرياضية TNT المحلية', 2),
+    'Arryadia_HD': ('برامج الرياضية', 2),
+    'AFLAM.ma': ('أفلام وبرامج قناة السابعة', 3),
+    'Arryadia_HD1': ('برامج الرياضية HD1', 2),
+    'Arryadia_TNT': ('برامج الرياضية TNT المحلية', 2),
 }
 DESCRIPTION = (
     'جدول احتياطي تلقائي بطلب المستخدم، وليس برنامج بث رسمياً. '

@@ -1580,7 +1580,7 @@ def scrape_snrt(days):
   if not clean(e.desc):e.desc=_snrt_fallback_desc(e.channel,e.title)
  return out
 
-def scrape_arryadia(days,history=None,history_path=None,report_path=None,include_viewer_schedule=True,include_smart=True,smart_model_path='data/arryadia-smart-model.json'):
+def scrape_arryadia(days,history=None,history_path=None,report_path=None,include_viewer_schedule=True,include_smart=True,grid_history_path='data/arryadia-grid-history.json'):
  try:
   from tools.arryadia_official_grid import infer_stops,parse_grid
  except ModuleNotFoundError:
@@ -1630,7 +1630,7 @@ def scrape_arryadia(days,history=None,history_path=None,report_path=None,include
    from tools.arryadia_smart_epg import generate
   except ModuleNotFoundError:
    from arryadia_smart_epg import generate
-  smart,smart_report=generate(official+archive,filled,now,hours=window_hours,model_path=smart_model_path)
+  smart,smart_report=generate(official+archive,filled,now,hours=window_hours,history_path=grid_history_path)
   report["smart_hd"]=smart_report
   filled+=smart
  viewer=[]
@@ -1679,9 +1679,13 @@ def to_xml(rows,path):
     from morocco_auto_epg import is_auto_fallback
    if not is_auto_fallback(e):raise ValueError('Unauthorized Morocco automatic fallback')
   if e.source in (SMART_SOURCE,BOTOLA_SOURCE):
+   try:
+    from tools.arryadia_smart_epg import BOTOLA_NOTE,SMART_NOTE,LIVE
+   except ModuleNotFoundError:
+    from arryadia_smart_epg import BOTOLA_NOTE,SMART_NOTE,LIVE
    if (e.channel!='Arryadia_HD' or not e.stop or e.stop<=e.start or e.stop-e.start>timedelta(hours=3)
-       or ('[Estimé]' not in e.title and '[Diffusion estimée]' not in e.title)
-       or 'تقدير' not in e.desc):raise ValueError('Unauthorized Arryadia Smart schedule')
+       or not (e.desc.endswith(BOTOLA_NOTE) and e.title.startswith(LIVE) if e.source==BOTOLA_SOURCE
+               else e.desc.endswith(SMART_NOTE))):raise ValueError('Unauthorized Arryadia Smart schedule')
   if e.source==VIEWER_SOURCE:
    try:
     from tools.arryadia_hourly_grand_format import is_viewer_report

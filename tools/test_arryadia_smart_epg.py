@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess,sys,tempfile,types,unittest
 from unittest.mock import Mock,patch
 from tools import morocco_epg as m
-from tools.arryadia_smart_epg import generate,learn,model
+from tools.arryadia_smart_epg import generate,remember,load_history,family,SMART_NOTE,BOTOLA_NOTE
 from tools.programme_authenticity import SMART_SOURCE,BOTOLA_SOURCE,smart_estimated_schedule
 from tools.test_mena_readiness_audit import fixture,check
 from tools.test_mena_source_snapshot import rebuild
@@ -22,35 +22,70 @@ def match(start=None,ident='one',home='FAR Rabat',away='Raja'):
     return {'id':ident,'start':start,'stop':start+timedelta(hours=2),'home':home,'away':away,
             'title':home+' vs '+away+' - Botola Pro','desc':'Published match schedule'}
 
+def saved_week():
+    return generate([],[],NOW,hours=168,history_path=None,fixture_rows=[],observed=load_history(ROOT/'data/arryadia-grid-history.json'))[0]
+
 class SmartEPG(unittest.TestCase):
-    def test_recurrence_needs_three_official_days_and_never_reuses_old_opponents(self):
+    def test_a_usual_programme_needs_three_official_days(self):
         rows,report=generate(observations(),[],NOW,fixture_rows=[])
         self.assertTrue(rows);self.assertEqual({e.channel for e in rows},{'Arryadia_HD'})
-        self.assertTrue(all(e.source==SMART_SOURCE and '[Estimé]' in e.title for e in rows))
-        self.assertTrue(all('Old Home' not in e.desc for e in rows))
-        self.assertEqual(learn(observations()[:2],NOW),[])
+        self.assertTrue(all(e.source==SMART_SOURCE and e.desc.endswith(SMART_NOTE) for e in rows))
+        self.assertTrue(all('Old Home' not in e.title+e.desc for e in rows))
+        youth=[e for e in rows if e.title=='الرياضية شباب - كرة القدم']
+        self.assertTrue(youth);self.assertEqual({(e.start.hour,e.start.minute) for e in youth},{(7,5)})
+        self.assertEqual({e.title for e in generate(observations()[:2],[],NOW,fixture_rows=[])[0]},set())
         fake=observations()
         for event in fake:event.source=SMART_SOURCE
-        self.assertEqual(learn(fake,NOW),[])
+        self.assertEqual(remember(fake,NOW),{})
 
-    def test_persisted_model_survives_provider_outage(self):
+    def test_no_generator_word_is_shown_to_the_viewer(self):
+        rows,_=generate([],[],NOW,hours=168,history_path=None,fixture_rows=[match()])
+        rows+=saved_week()
+        for e in rows:
+            for word in ('[Auto]','[Estim','estimée'):self.assertNotIn(word,e.title)
+
+    def test_the_saved_grids_fill_every_day_of_the_week(self):
+        rows=saved_week()
+        for a,b in zip(rows,rows[1:]):self.assertLessEqual(a.stop,b.start)
+        covered=sum((e.stop-e.start).total_seconds() for e in rows)/3600
+        self.assertGreater(covered,164)
+        news=[e for e in rows if e.title=='موجز الرياضية']
+        self.assertEqual({e.start.hour for e in news},{4,13,22})
+        self.assertEqual({e.start.weekday() for e in rows if e.title=='صلاة الجمعة'},{4})
+
+    def test_one_off_events_are_not_a_habit(self):
+        for title in ('Emission.. Studio Mondial','Emission..CAN Ce soir','كرة القدم.. ألعاب البحر الأبيض المتوسط "تارانتو 2026"'):
+            self.assertIsNone(family(title))
+        self.assertEqual(family('Football.. Botola Pro - Inwi'),'botola')
+        self.assertEqual(family('Football.. Botola Pro - Inwi "D2"'),'botola-2')
+
+    def test_new_official_rows_are_remembered_and_old_ones_expire(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path=Path(tmp)/'model.json'
-            original,_=model(observations(),NOW,path)
-            reused,mode=model([],NOW,path)
-            self.assertEqual(original,reused)
-            self.assertEqual(mode,'persisted_model_after_provider_outage')
+            path=Path(tmp)/'grid.json'
+            self.assertEqual(len(remember(observations(),NOW,path)),3)
+            self.assertEqual(load_history(path),remember([],NOW,path))
+            self.assertEqual(remember([],NOW+timedelta(days=500),path),{})
+            path.write_text('broken');self.assertEqual(load_history(path),{})
 
-    def test_published_fixture_becomes_estimated_broadcast_on_hd_only(self):
+    def test_published_match_is_live_on_hd_only(self):
         event=match();rows,report=generate([],[],NOW,fixture_rows=[event])
         self.assertEqual(len(rows),1);self.assertEqual(rows[0].start,event['start'])
         self.assertEqual(rows[0].channel,'Arryadia_HD');self.assertEqual(rows[0].source,BOTOLA_SOURCE)
-        self.assertIn('[Diffusion estimée]',rows[0].title)
+        self.assertEqual(rows[0].title,'Live: FAR Rabat vs Raja - Botola Pro')
+        self.assertTrue(rows[0].desc.endswith(BOTOLA_NOTE))
         self.assertFalse(report['botola_matches_added'][0]['broadcast_channel_confirmed'])
 
-    def test_simultaneous_matches_are_not_both_assigned_to_one_linear_channel(self):
-        rows,report=generate([],[],NOW,fixture_rows=[match(),match(ident='two',home='Other Home')])
-        self.assertEqual(rows,[]);self.assertEqual(len(report['simultaneous_matches_not_assigned']),2)
+    def test_matches_at_the_same_time_share_one_row(self):
+        late=match(start=match()['start']+timedelta(hours=1),ident='late',home='Late Home')
+        rows,report=generate([],[],NOW,fixture_rows=[match(),match(ident='two',home='Other Home',away='Other Away'),late])
+        self.assertEqual([e.title for e in rows],['Live: Botola Pro - FAR Rabat vs Raja / Other Home vs Other Away'])
+        self.assertEqual(report['overlapping_matches_not_assigned'],['late'])
+
+    def test_a_match_cuts_the_usual_programme(self):
+        start=(NOW+timedelta(days=1)).replace(hour=7,minute=30)
+        rows,_=generate(observations(),[],NOW,fixture_rows=[match(start=start)])
+        before=next(e for e in rows if e.stop==start)
+        self.assertEqual((before.start.hour,before.start.minute),(7,5))
 
     def test_announced_event_has_priority_over_fixture_and_smart(self):
         fx=match();official=m.Event('Arryadia_HD',fx['start'],'Official show','Confirmed',fx['stop'],source='arryadia-snrt')
@@ -61,7 +96,7 @@ class SmartEPG(unittest.TestCase):
         self.assertFalse(any(e.start<real.stop and e.stop>real.start for e in rows))
 
     def test_removed_match_is_not_replayed_from_previous_generated_guide(self):
-        f=match();old=m.Event('Arryadia_HD',f['start'],f['title']+' [Diffusion estimée]','تقدير',f['stop'],'fr','ar',BOTOLA_SOURCE)
+        f=match();old=m.Event('Arryadia_HD',f['start'],'Live: '+f['title'],BOTOLA_NOTE,f['stop'],'fr','ar',BOTOLA_SOURCE)
         _,status=m.select_groups({},[old],now=NOW)
         self.assertEqual(status['arryadia']['events'],0)
 
@@ -105,7 +140,7 @@ class SmartEPG(unittest.TestCase):
         fixture_row=match(start=datetime.now(timezone.utc)+timedelta(hours=2))
         http=Mock();http.get.side_effect=RuntimeError('Official outage')
         with tempfile.TemporaryDirectory() as tmp,patch.object(m,'Http',return_value=http),patch('tools.arryadia_smart_epg.fixtures',return_value=([fixture_row],{'provider':'fixture test'})):
-            rows=m.scrape_arryadia(3,smart_model_path=Path(tmp)/'model.json')
+            rows=m.scrape_arryadia(3,grid_history_path=Path(tmp)/'grid.json')
         self.assertTrue(any(e.source==BOTOLA_SOURCE and e.channel=='Arryadia_HD' for e in rows))
         self.assertTrue(any(e.source==m.VIEWER_SOURCE and e.channel=='Arryadia_HD2' for e in rows))
         self.assertFalse(any(e.channel in ('Arryadia_HD1','Arryadia_TNT') for e in rows))
