@@ -50,6 +50,20 @@ UNAVAILABLE_DESCRIPTIONS = (
 )
 
 
+# "A programme shown on the beIN channels." says nothing about the programme.
+# tools/bein_hybrid.py wrote one of these on nine beIN rows out of ten.
+_CHANNEL_FILLER = re.compile(
+    r"^(?:Live \| )?(?:برنامج يُعرض ضمن باقة beIN(?: باللغة العربية)?"
+    r"|(?:برنامج(?: رياضي| ترفيهي للأطفال)?|مسلسل أو برنامج درامي|فيلم) يُعرض على قنوات beIN(?: SPORTS| Movies)?"
+    r"|برنامج طبخ وترفيه يُعرض على قناة beIN Gourmet"
+    r"|برنامج إخباري رياضي من beIN SPORTS NEWS يعرض الأخبار والتقارير الرياضية)\.?$", re.I)
+
+
+def channel_filler_description(text):
+    """True when a description only names the channel."""
+    return bool(_CHANNEL_FILLER.match((text or "").strip()))
+
+
 def normalize_label(value):
     return re.sub(r"[\W_]+", "", str(value or "").casefold(), flags=re.UNICODE)
 
@@ -94,7 +108,8 @@ def clean_programme(node, channel_names=()):
         if placeholder_title(title.text, channel_names):
             result.remove(title)
     for desc in result.findall("desc"):
-        if any(phrase in (desc.text or "").casefold() for phrase in UNAVAILABLE_DESCRIPTIONS):
+        if (any(phrase in (desc.text or "").casefold() for phrase in UNAVAILABLE_DESCRIPTIONS)
+                or channel_filler_description(desc.text)):
             result.remove(desc)
     return result
 

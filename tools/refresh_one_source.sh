@@ -401,6 +401,16 @@ PY
     ;;
 esac
 
+# A programme without a description gets the one another source publishes for
+# the same broadcast. Pack again so the sidecars describe the final bytes.
+if [ -s "output/final/$SOURCE.xml.gz" ] && [ "$SOURCE" != "morocco" ]; then
+  described="output/source-build/$SOURCE.described.xml.gz"
+  rm -f "$described"
+  python tools/real_descriptions.py --source "$SOURCE" --input "output/final/$SOURCE.xml.gz" \
+    --output "$described" --report "reports/$SOURCE-descriptions.json" || rm -f "$described"
+  [ -s "$described" ] && pack_source "$SOURCE" "$described" ""
+fi
+
 # The publisher decides whether to accept this candidate or keep the last
 # known good (LKG) publication. NEVER commit reports about rejected bytes.
 python tools/publish_lkg.py --source "$SOURCE" --report "reports/$SOURCE-publish-lkg.json"
