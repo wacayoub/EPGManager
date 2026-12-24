@@ -9,7 +9,7 @@ geo controls, DRM, or anti-bot protections.
 Five receiver IDs are always retained so EPGManager can map them even when an
 individual public schedule is temporarily unavailable:
 - AlJazeera.qa@Arabic
-- AlJazeera2.qa@HD
+- AlJazeera2.qa@HD (Al Jazeera 2 became Al Jazeera Now in November 2026)
 - AlJazeeraMubasher.qa@SD
 - AlJazeeraDocumentary.qa@SD
 - AlJazeera.qa@English
@@ -54,7 +54,7 @@ class ChannelSpec:
 
 CHANNELS = (
     ChannelSpec("AlJazeera.qa@Arabic", "Al Jazeera", "/video/live", "/schedule"),
-    ChannelSpec("AlJazeera2.qa@HD", "Al Jazeera 2", "/video/live/الجزيرة-2", "/schedule-aj2"),
+    ChannelSpec("AlJazeera2.qa@HD", "Al Jazeera Now", "/video/live/الجزيرة-2", "/schedule-ajnow"),
     ChannelSpec("AlJazeeraMubasher.qa@SD", "Al Jazeera Mubasher", "/video/live/الجزيرة-مباشر"),
     ChannelSpec("AlJazeeraDocumentary.qa@SD", "Al Jazeera Documentary", "/video/live/الجزيرة-الوثائقية"),
     ChannelSpec("AlJazeera.qa@English", "Al Jazeera English", "https://www.aljazeera.com/video/live/", "https://www.aljazeera.com/schedule"),
@@ -65,9 +65,27 @@ GRAPHQL_URL = "https://www.aljazeera.com/graphql"
 # aljazeera.com. Keep the rendered aljazeera.net HTML parser as fallback.
 GRAPHQL_PROFILES = {
     "AlJazeera.qa@Arabic": ("aja", "schedule"),
-    "AlJazeera2.qa@HD": ("aja", "schedule-aj2"),
+    "AlJazeera2.qa@HD": ("aja", "schedule-ajnow"),
     "AlJazeera.qa@English": ("aje", "schedule"),
 }
+# The site moved Al Jazeera 2 to a new page name when it renamed the channel.
+# The live page always tells the current one.
+STREAMS = {"البث الحي": "AlJazeera.qa@Arabic", "قناة الجزيرة": "AlJazeera.qa@Arabic",
+           "الجزيرة الآن": "AlJazeera2.qa@HD"}
+KNOWN_STREAMS = tuple(STREAMS) + ("الجزيرة مباشر", "الجزيرة الوثائقية", "الجزيرة الإنجليزية", "الجزيرة 2")
+OLD_NAMES = {"AlJazeera2.qa@HD": "Al Jazeera 2"}
+
+
+def live_streams(html: str) -> dict[str, str]:
+    """{title: name of its schedule page, or ""} of the channels on the live page."""
+    text = html.replace('\\"', '"')
+    found = {}
+    for part in text.split('"__typename":"LiveStream"')[1:]:
+        title = re.match(r'[^{}]*?"title":"([^"]+)"', part)
+        slug = re.search(r'"epgSlug":(?:"([\w-]*)"|null)', part)
+        if title:
+            found[title[1]] = (slug[1] or "") if slug else ""
+    return found
 
 
 def headers() -> dict[str, str]:
@@ -326,7 +344,7 @@ def build_source(hours: int, timeout: int) -> tuple[ET.Element, dict]:
     })
     arabic_names = {
         "Al Jazeera": "الجزيرة",
-        "Al Jazeera 2": "الجزيرة 2",
+        "Al Jazeera Now": "الجزيرة الآن",
         "Al Jazeera Mubasher": "الجزيرة مباشر",
         "Al Jazeera Documentary": "الجزيرة الوثائقية",
         "Al Jazeera English": "الجزيرة الإنجليزية",
@@ -335,6 +353,8 @@ def build_source(hours: int, timeout: int) -> tuple[ET.Element, dict]:
         ch = ET.SubElement(root, "channel", {"id": spec.xmltv_id})
         ET.SubElement(ch, "display-name", {"lang": "en"}).text = spec.display_name
         ET.SubElement(ch, "display-name", {"lang": "ar"}).text = arabic_names[spec.display_name]
+        if spec.xmltv_id in OLD_NAMES:
+            ET.SubElement(ch, "display-name", {"lang": "en"}).text = OLD_NAMES[spec.xmltv_id]
 
     stats = {
         "source": "Al Jazeera Network official public schedules",
@@ -350,6 +370,7 @@ def build_source(hours: int, timeout: int) -> tuple[ET.Element, dict]:
     }
 
     session = requests.Session()
+    profiles = dict(GRAPHQL_PROFILES)
     for spec in CHANNELS:
         report = {
             "xmltv_id": spec.xmltv_id,
@@ -366,6 +387,9 @@ def build_source(hours: int, timeout: int) -> tuple[ET.Element, dict]:
         try:
             live_html, live_status = fetch(session, report["live_url"], timeout)
             report["http"].append({"url": report["live_url"], "status": live_status})
+            for title, slug in live_streams(live_html).items():
+                if slug and title in STREAMS:
+                    profiles[STREAMS[title]] = ("aja", slug)
             for u in discover_schedule_links(live_html, report["live_url"]):
                 if u not in candidates:
                     candidates.append(u)
@@ -377,12 +401,12 @@ def build_source(hours: int, timeout: int) -> tuple[ET.Element, dict]:
         # profile. Do NOT probe guessed /schedule-ajm or /schedule-ajd
         # endpoints (which return 404), and especially do not turn live
         # broadcast metadata into fabricated programme times.
-        if not candidates and spec.xmltv_id not in GRAPHQL_PROFILES:
+        if not candidates and spec.xmltv_id not in profiles:
             report["guide_status"] = "NO_VERIFIED_OFFICIAL_SCHEDULE_ENDPOINT"
 
         all_rows: list[dict] = []
         graph_rows: list[dict] = []
-        profile = GRAPHQL_PROFILES.get(spec.xmltv_id)
+        profile = profiles.get(spec.xmltv_id)
         if profile:
             try:
                 graph_rows, graph_status, graph_url = fetch_graphql_schedule(

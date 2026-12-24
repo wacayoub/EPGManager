@@ -31,7 +31,7 @@ def verify(root='.'):
             schedules.append(path.name)
             for row in events['schedule']:
                 assert row.get('timezone')=='Africa/Casablanca', 'source schedules must use Morocco local time'
-    expected={'refresh-'+name+'.yml' for name in sources}|{'daily-epg-chain.yml','epg-watchdog.yml','web-guide-list.yml'}
+    expected={'refresh-'+name+'.yml' for name in sources}|{'daily-epg-chain.yml','epg-watchdog.yml','web-guide-list.yml','new-channels.yml'}
     assert set(schedules)==expected, 'duplicate or missing automatic publication schedule'
     policy=json.loads((root/'config/source-schedules.json').read_text(encoding='utf-8'))
     validate_schedule_order(policy)
