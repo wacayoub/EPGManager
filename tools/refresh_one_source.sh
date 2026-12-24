@@ -401,6 +401,16 @@ PY
     ;;
 esac
 
+# An ID without any programme gets the guide of the same channel from another
+# of our feeds: only the checked pairs of config/empty-id-donors.json.
+if [ -s "output/final/$SOURCE.xml.gz" ]; then
+  filled="output/source-build/$SOURCE.filled.xml.gz"
+  rm -f "$filled"
+  python tools/fill_empty_ids.py --source "$SOURCE" --input "output/final/$SOURCE.xml.gz" \
+    --output "$filled" --report "reports/$SOURCE-filled-ids.json" || rm -f "$filled"
+  [ -s "$filled" ] && pack_source "$SOURCE" "$filled" ""
+fi
+
 # A programme without a description gets the one another source publishes for
 # the same broadcast. Pack again so the sidecars describe the final bytes.
 if [ -s "output/final/$SOURCE.xml.gz" ] && [ "$SOURCE" != "morocco" ]; then
