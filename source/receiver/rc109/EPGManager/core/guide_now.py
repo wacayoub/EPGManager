@@ -1,0 +1,207 @@
+# -*- coding: utf-8 -*-
+"""rc108: what is on now, on a channel and on a guide, to compare the two.
+
+A guide is read from its own source, also when no channel uses it yet. One
+background thread reads the sources the screens ask for; only the titles of the
+next hours stay in memory.
+"""
+from __future__ import print_function
+
+import html
+import re
+import threading
+import time
+import zlib
+
+from .logger import get_logger
+from .i18n import T
+
+log = get_logger(__name__)
+AHEAD = 8 * 3600            # seconds of programmes to keep
+FRESH, RETRY = 3600, 300    # seconds before a source is read again
+MAX_BYTES = 8 * 1024 * 1024 # bigger downloads are not worth a comparison
+_START, _STOP = re.compile(r"\bstart=[\"'](\d{14})"), re.compile(r"\bstop=[\"'](\d{14})")
+_ATTR = re.compile(r"(\w+)=[\"']([^\"']*)[\"']")
+_TITLE = re.compile(r"<title\b[^>]*>(.*?)</title>", re.S)
+_TABLES, _WANTED = {}, []   # source: (time read, {channel: [(start, stop, title)]} or None)
+_LOCK = threading.Lock()
+_STATE = {"thread": None, "version": 0}
+
+
+def stamp(value):
+    """XMLTV time -> seconds, 0 when it cannot be read."""
+    found = re.match(r"(\d{14})(?:\s*([+-])(\d\d)(\d\d))?", str(value or "").strip())
+    if not found:
+        return 0
+    import calendar
+    digits, sign, hours, minutes = found.groups()
+    try:
+        seconds = calendar.timegm(time.strptime(digits, "%Y%m%d%H%M%S"))
+    except ValueError:
+        return 0
+    shift = (int(hours) * 60 + int(minutes)) * 60 if sign else 0
+    return seconds - shift if sign != "-" else seconds + shift
+
+
+def collect(chunks, now, shift=0):
+    """{channel: [(start, stop, title)]} of the next hours, from pieces of text."""
+    from .direct_native_import import is_no_schedule
+    # Most programmes are far from now. Comparing the digits is enough to skip
+    # them; 15 hours of margin cover every time zone.
+    margin = 15 * 3600 + abs(shift)
+    low, high = [time.strftime("%Y%m%d%H%M%S", time.gmtime(x)) for x in (now - margin, now + AHEAD + margin)]
+    table, rest = {}, ""
+    for chunk in chunks:
+        rest += chunk
+        last = 0
+        while True:
+            begin = rest.find("<programme", last)
+            end = rest.find("</programme>", begin) if begin >= 0 else -1
+            if end < 0:
+                last = begin if begin >= 0 else max(last, len(rest) - 20)
+                break
+            last = end + 12
+            close = rest.find(">", begin)
+            head = rest[begin:close]
+            first, stop = _START.search(head), _STOP.search(head)
+            if not first or not stop or stop.group(1) < low or first.group(1) > high:
+                continue
+            attrs = dict(_ATTR.findall(head))
+            start, stop = stamp(attrs.get("start")) + shift, stamp(attrs.get("stop")) + shift
+            if stop <= now or start >= now + AHEAD:
+                continue
+            title = _TITLE.search(rest[close + 1:end])
+            title = " ".join(html.unescape(title.group(1)).split()) if title else ""
+            if title and not is_no_schedule((start, stop - start, title)):
+                table.setdefault(html.unescape(attrs.get("channel") or "").lower(), []).append((start, stop, title))
+        rest = rest[last:]
+        if len(rest) > 2000000:     # not a programme list
+            break
+    for rows in table.values():
+        rows.sort()
+    return table
+
+
+def _texts(response, url):
+    """The decompressed text of a download, piece by piece."""
+    import codecs
+    decode = codecs.getincrementaldecoder("utf-8")("replace").decode
+    if url.endswith(".xz"):
+        import lzma
+        unpack = lzma.LZMADecompressor().decompress
+    elif url.endswith(".gz"):
+        unpack = zlib.decompressobj(31).decompress
+    else:
+        unpack = bytes
+    size = 0
+    while True:
+        data = response.read(65536)
+        if not data:
+            return
+        size += len(data)
+        if size > MAX_BYTES:
+            raise ValueError("too big to compare")
+        yield decode(unpack(data))
+
+
+def _read_source(source_id):
+    from urllib.request import Request, urlopen
+    from . import source_catalog
+    item = source_catalog.by_mapping_id().get(source_id) or source_catalog.by_catalogue_id().get(source_id) or {}
+    url = str(item.get("url") or "")
+    if not url.startswith(("https://", "http://")):
+        return None
+    with urlopen(Request(url, headers={"User-Agent": "EPGManager"}), timeout=15) as response:
+        return collect(_texts(response, url.split("?")[0].lower()), int(time.time()),
+                       int(item.get("time_shift_minutes") or 0) * 60)
+
+
+def _known(source_id, now):
+    row = _TABLES.get(source_id)
+    return row if row and now - row[0] < (RETRY if row[1] is None else FRESH) else None
+
+
+def request(source_ids):
+    """Read these sources in the background when they are not known yet. They
+    go before the ones of an earlier line: the user sees this one."""
+    now = time.time()
+    with _LOCK:
+        busy = _WANTED[:1] if _STATE["thread"] is not None else []
+        wanted = []
+        for source_id in [str(x or "") for x in source_ids]:
+            if source_id and not _known(source_id, now) and source_id not in busy + wanted:
+                wanted.append(source_id)
+        _WANTED[:] = busy + wanted + [x for x in _WANTED[len(busy):] if x not in wanted]
+        if _WANTED and _STATE["thread"] is None:
+            _STATE["thread"] = threading.Thread(target=_work, daemon=True)
+            _STATE["thread"].start()
+
+
+def _work():
+    while True:
+        with _LOCK:
+            if not _WANTED:
+                _STATE["thread"] = None
+                return
+            source_id = _WANTED[0]
+        try:
+            table = _read_source(source_id)
+        except Exception as exc:
+            log.info("Nothing to compare for %s: %s", source_id, type(exc).__name__)
+            table = None
+        with _LOCK:
+            _TABLES[source_id] = (time.time(), table)
+            _WANTED.remove(source_id)
+            _STATE["version"] += 1
+
+
+def version():
+    """It changes when a source has been read: time to paint again."""
+    return _STATE["version"]
+
+
+def forget():
+    """Give the memory back when the screens are closed."""
+    with _LOCK:
+        _TABLES.clear()
+
+
+def programmes(source_id, channel_id, now=None):
+    """[(start, stop, title)] from now on, or None when it is not known."""
+    now = time.time() if now is None else now
+    row = _TABLES.get(str(source_id or ""))
+    if not row or row[1] is None:
+        return None
+    return [p for p in row[1].get(str(channel_id or "").lower(), ()) if p[1] > now]
+
+
+def clock(seconds):
+    return time.strftime("%H:%M", time.localtime(seconds))
+
+
+def words(source_id, channel_id, now=None):
+    """(sentence, title) of a guide at this moment."""
+    now = time.time() if now is None else now
+    rows = programmes(source_id, channel_id, now)
+    if rows is None:
+        return (T("Now: reading the guide…"), "") if str(source_id or "") in _WANTED else ("", "")
+    if not rows or rows[0][0] > now:
+        return T("Now: nothing on this guide"), ""
+    return T("Now: %s, until %s") % (rows[0][2], clock(rows[0][1])), rows[0][2]
+
+
+def on_channel(ref):
+    """The title the receiver shows on a channel now, "" when it has none."""
+    try:
+        from enigma import eEPGCache, eServiceReference
+        from .direct_native_import import is_no_schedule
+        event = eEPGCache.getInstance().lookupEventTime(eServiceReference(str(ref)), -1)
+        title = " ".join(str(event.getEventName() or "").split()) if event else ""
+        return "" if title and is_no_schedule((0, 0, title)) else title
+    except Exception:
+        return ""
+
+
+def same_title(one, two):
+    one, two = [re.sub(r"[\W_]+", "", str(x or "").casefold()) for x in (one, two)]
+    return bool(one and two and (one == two or (min(len(one), len(two)) >= 5 and (one in two or two in one))))
