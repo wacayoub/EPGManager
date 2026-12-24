@@ -1,0 +1,1009 @@
+"""rc93-rc107: speed fixes + simple Mapping screen + theme polish (registry RAM cache, partial IPTV refresh, async ID status)."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import types
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / 'source/receiver/rc107'
+PLUGIN = BASE / 'EPGManager'
+
+
+def _load():
+    for name in list(sys.modules):
+        if name == 'EPGManager' or name.startswith('EPGManager.'):
+            del sys.modules[name]
+    pkg = types.ModuleType('EPGManager')
+    pkg.__path__ = [str(PLUGIN)]
+    sys.modules['EPGManager'] = pkg
+    import EPGManager.core.channel_registry as registry
+    import EPGManager.core.channel_mapper as mapper
+    return registry, mapper
+
+
+def _iptv(n, host='example.invalid'):
+    return '#SERVICE 4097:0:1:%X:0:0:0:0:0:0:http%%3a//%s/%d:Chan %d\n#DESCRIPTION Chan %d\n' % (n, host, n, n, n)
+
+
+class PartialIptvRefresh(unittest.TestCase):
+    def setUp(self):
+        self.registry, self.mapper = _load()
+        self.tmp = tempfile.mkdtemp()
+        with open(os.path.join(self.tmp, 'bouquets.tv'), 'w') as fh:
+            fh.write('#NAME Bouquets (TV)\n'
+                     '#SERVICE 1:7:1:0:0:0:0:0:0:0:FROM BOUQUET "userbouquet.a.tv" ORDER BY bouquet\n'
+                     '#SERVICE 1:7:1:0:0:0:0:0:0:0:FROM BOUQUET "userbouquet.live.tv" ORDER BY bouquet\n')
+        self._write('userbouquet.a.tv', '#NAME Big list\n' + ''.join(_iptv(i) for i in range(1, 40)))
+        self._write('userbouquet.live.tv', '#NAME Live\n' + _iptv(100) + _iptv(101))
+        self.path = os.path.join(self.tmp, 'iptv_registry.json')
+
+    def _write(self, name, text, bump=0):
+        p = os.path.join(self.tmp, name)
+        with open(p, 'w') as fh:
+            fh.write(text)
+        if bump:
+            st = os.stat(p)
+            os.utime(p, (st.st_atime, st.st_mtime + bump))
+
+    def load(self):
+        return self.registry.load_iptv_registry(self.tmp, path=self.path)
+
+    def test_full_then_cached(self):
+        rows, rebuilt = self.load()
+        self.assertTrue(rebuilt)
+        self.assertEqual(len(rows), 41)
+        rows2, rebuilt2 = self.load()
+        self.assertFalse(rebuilt2)
+        self.assertEqual(len(rows2), 41)
+
+    def test_rewrite_with_same_channels_does_not_rewrite_registry(self):
+        self.load()
+        before = os.stat(self.path).st_mtime_ns
+        self._write('userbouquet.live.tv', '#NAME Live\n' + _iptv(100) + _iptv(101), bump=5)
+        calls = []
+        orig = self.mapper.scan_bouquets
+        self.mapper.scan_bouquets = lambda *a, **k: calls.append(1) or orig(*a, **k)
+        try:
+            rows, _ = self.load()
+        finally:
+            self.mapper.scan_bouquets = orig
+        self.assertEqual(calls, [], 'full rescan must not run')
+        self.assertEqual(len(rows), 41)
+        self.assertEqual(os.stat(self.path).st_mtime_ns, before)
+        # The new signature is remembered: the next call is a plain cache hit.
+        _rows, rebuilt = self.load()
+        self.assertFalse(rebuilt)
+
+    def test_changed_channels_update_only_that_bouquet(self):
+        self.load()
+        self._write('userbouquet.live.tv', '#NAME Live\n' + _iptv(100) + _iptv(102) + _iptv(103), bump=5)
+        rows, rebuilt = self.load()
+        self.assertTrue(rebuilt)
+        live = sorted(r['name'] for r in rows if r['bouquet_file'] == 'userbouquet.live.tv')
+        self.assertEqual(live, ['Chan 100', 'Chan 102', 'Chan 103'])
+        self.assertEqual(len(rows), 39 + 3)
+        # Written to disk: a fresh process reads the same rows.
+        self.registry._REGISTRY_MEM.clear()
+        rows2, rebuilt2 = self.load()
+        self.assertFalse(rebuilt2)
+        self.assertEqual(len(rows2), 42)
+
+    def test_changed_files_helper(self):
+        old = [['/e/a.tv', 1, 10], ['/e/b.tv', 1, 10], ['/e/gone.tv', 1, 1]]
+        new = [['/e/a.tv', 1, 10], ['/e/b.tv', 2, 10], ['/e/new.tv', 1, 1]]
+        self.assertEqual(self.registry.changed_bouquet_files(old, new), ['b.tv', 'gone.tv', 'new.tv'])
+
+    def test_many_changes_fall_back_to_full_scan(self):
+        cached = {'version': 4, 'services': [], 'signature': [['/x/%d.tv' % i, 1, 1] for i in range(30)]}
+        sig = [['/x/%d.tv' % i, 2, 1] for i in range(30)]
+        self.assertIsNone(self.registry._iptv_partial_refresh(self.tmp, cached, sig, self.path))
+
+
+class RegistryMemory(unittest.TestCase):
+    def setUp(self):
+        self.registry, _ = _load()
+
+    def test_cache_follows_file_revision(self):
+        fd, path = tempfile.mkstemp(suffix='.json')
+        os.write(fd, b'{"a": 1}'); os.close(fd)
+        self.assertEqual(self.registry.read_registry_cached(path), {'a': 1})
+        with open(path, 'w') as fh:
+            fh.write('{"a": 22}')
+        st = os.stat(path)
+        os.utime(path, (st.st_atime, st.st_mtime + 3))
+        self.assertEqual(self.registry.read_registry_cached(path), {'a': 22})
+
+    def test_release_only_when_memory_is_short(self):
+        self.registry._REGISTRY_MEM['x'] = (1, {})
+        self.registry._mem_available_mb = lambda: 900
+        self.assertFalse(self.registry.release_memory())
+        self.assertIn('x', self.registry._REGISTRY_MEM)
+        self.registry._mem_available_mb = lambda: 120
+        self.assertTrue(self.registry.release_memory())
+        self.assertEqual(self.registry._REGISTRY_MEM, {})
+
+    def test_live_refs_side_file(self):
+        tmp = tempfile.mkdtemp()
+        reg = os.path.join(tmp, 'reg.json'); side = os.path.join(tmp, 'refs.json')
+        ref = '4097:0:1:1:0:0:0:0:0:0:http%3a//example.invalid/1:A'
+        with open(reg, 'w') as fh:
+            fh.write('{"services": [{"ref": "%s"}]}' % ref)
+        refs = self.registry.live_canonical_refs((reg,), side)
+        self.assertEqual(len(refs), 1)
+        self.assertTrue(os.path.exists(side))
+        # A new process reads the side file, not the registry.
+        self.registry._REFS_MEM.clear(); self.registry._REGISTRY_MEM.clear()
+        calls = []
+        orig = self.registry.read_registry_cached
+        self.registry.read_registry_cached = lambda p: calls.append(p) or orig(p)
+        try:
+            self.assertEqual(self.registry.live_canonical_refs((reg,), side), refs)
+            self.assertEqual(calls, [])
+            with open(reg, 'w') as fh:
+                fh.write('{"services": [{"ref": "%s"}, {"ref": "%s"}]}' % (ref, ref.replace('/1:A', '/2:B')))
+            st = os.stat(reg); os.utime(reg, (st.st_atime, st.st_mtime + 3))
+            self.assertEqual(len(self.registry.live_canonical_refs((reg,), side)), 2)
+            self.assertEqual(calls, [reg])
+        finally:
+            self.registry.read_registry_cached = orig
+
+    def test_live_refs_rereads_only_the_changed_registry(self):
+        tmp = tempfile.mkdtemp()
+        sat = os.path.join(tmp, 'sat.json'); iptv = os.path.join(tmp, 'iptv.json'); side = os.path.join(tmp, 'refs.json')
+        with open(sat, 'w') as fh:
+            fh.write('{"services": [{"ref": "1:0:1:1:2:3:0:0:0:0:"}]}')
+        with open(iptv, 'w') as fh:
+            fh.write('{"services": [{"ref": "4097:0:1:1:0:0:0:0:0:0:http%3a//example.invalid/1:A"}]}')
+        self.assertEqual(len(self.registry.live_canonical_refs((sat, iptv), side)), 2)
+        self.registry._REFS_MEM.clear(); self.registry._REGISTRY_MEM.clear()
+        st = os.stat(sat); os.utime(sat, (st.st_atime, st.st_mtime + 3))
+        calls = []
+        orig = self.registry.read_registry_cached
+        self.registry.read_registry_cached = lambda p: calls.append(p) or orig(p)
+        try:
+            self.assertEqual(len(self.registry.live_canonical_refs((sat, iptv), side)), 2)
+        finally:
+            self.registry.read_registry_cached = orig
+        self.assertEqual(calls, [sat])
+
+    def test_lamedb_rewrite_with_same_content_keeps_signature(self):
+        tmp = tempfile.mkdtemp()
+        db = os.path.join(tmp, 'lamedb')
+        with open(db, 'w') as fh:
+            fh.write('eDVB services /4/\ntransponders\nend\n')
+        one = self.registry._content_signature([db])
+        with open(db, 'w') as fh:
+            fh.write('eDVB services /4/\ntransponders\nend\n')
+        st = os.stat(db); os.utime(db, (st.st_atime, st.st_mtime + 30))
+        self.assertEqual(self.registry._content_signature([db]), one)
+        with open(db, 'w') as fh:
+            fh.write('eDVB services /4/\ntransponders\nX\nend\n')
+        self.assertNotEqual(self.registry._content_signature([db]), one)
+
+    def test_canonical_cache_holds_large_receivers(self):
+        self.assertGreaterEqual(self.registry._CANON_CACHE_MAX, 200000)
+
+
+class Wiring(unittest.TestCase):
+    def text(self, rel):
+        return (PLUGIN / rel).read_text(encoding='utf-8')
+
+    def test_first_use_check_runs_in_worker(self):
+        src = self.text('core/first_use_remote_mapping.py')
+        head, worker = src.split('def ensure_async', 1)[1].split('def worker():', 1)
+        self.assertNotIn('not needs_bootstrap()', head)
+        self.assertIn('if not force and not needs_bootstrap():', worker)
+
+    def test_id_status_loads_in_thread(self):
+        src = self.text('ui/id_monitor.py')
+        self.assertIn('threading.Thread(target=worker, daemon=True).start()', src)
+        self.assertIn('self.onLayoutFinish.append(self._load)', src)
+        self.assertIn('def _compute(self):', src)
+        self.assertIn('if wanted and sid not in wanted:', src.split('def _map_states', 1)[1].split('def _load', 1)[0])
+
+    def test_version(self):
+        self.assertIn('__version__ = "2026.12.24-rc107"', self.text('version.py'))
+        self.assertIn('Version: 2026.12.24-rc107', (BASE / 'CONTROL/control').read_text(encoding='utf-8'))
+
+    def test_manifest_matches_files(self):
+        listed = set(self.text('PACKAGE_MANIFEST.txt').split())
+        files = set(str(p.relative_to(PLUGIN)).replace(os.sep, '/') for p in PLUGIN.rglob('*')
+                    if p.is_file() and '__pycache__' not in p.parts)
+        self.assertEqual(listed, files)
+
+
+class SimpleMapping(unittest.TestCase):
+    def text(self, rel):
+        return (PLUGIN / rel).read_text(encoding='utf-8')
+
+    @staticmethod
+    def _method(src, name):
+        start = src.index('    def %s(' % name)
+        rest = src[start + 10:]
+        ends = [i for i in (rest.find('\n    def '), rest.find('\n    @')) if i >= 0]
+        return src[start:start + 10 + min(ends or [len(rest)])].rstrip()
+
+    def test_mapping_tab_opens_simple_screen(self):
+        src = self.text('ui/main.py').split('def open_channel_mapping', 1)[1].split('\n    def ', 1)[0]
+        self.assertIn('SimpleMappingScreen', src)
+        self.assertNotIn('ChannelMappingScreen', src)
+
+    def test_heavy_work_only_in_worker(self):
+        src = self.text('ui/simple_mapping.py')
+        worker = src.split('def _worker(self):', 1)[1].split('\n    def ', 1)[0]
+        self.assertIn('self.engine.matches(', worker)
+        self.assertEqual(src.count('self.engine.matches('), 1)
+        self.assertIn('self.engine.load()', worker)
+        self.assertIn('ChannelList.entry(r, 46) for r in rows', worker)
+
+    def test_provider_countries_cached_and_copied(self):
+        _load()
+        from EPGManager.core import programme_feed_policy as pfp
+        one = pfp.provider_countries('beIN Sports MENA')
+        one.add('XX')
+        self.assertNotIn('XX', pfp.provider_countries('beIN Sports MENA'))
+        pfp._PROVIDER_COUNTRIES_CACHE.clear()
+        self.assertEqual(pfp.provider_countries('beIN Sports MENA'), one - {'XX'})
+
+    def test_identity_aliases_not_restatted_every_call(self):
+        _load()
+        from EPGManager.core import channel_identity_resolver as cir
+        cir._load()
+        calls = []
+        real = cir._signature
+        cir._signature = lambda path: calls.append(path) or real(path)
+        try:
+            for _ in range(50):
+                cir._load()
+        finally:
+            cir._signature = real
+        self.assertEqual(calls, [])
+
+    def test_two_step_owners(self):
+        src = self.text('ui/simple_mapping.py')
+        self.assertIn('self.engine.refine_owners()', src)
+        self.assertIn('self._submit("exact", None)', src)
+        eng = self.text('core/simple_mapping_engine.py')
+        self.assertIn('self._load_owners_fast(snap)', eng.split('def load(', 1)[1].split('\n    def ', 1)[0])
+
+    def test_owner_overlay(self):
+        _load()
+        from EPGManager.core.simple_mapping_engine import MappingEngine
+        e = MappingEngine()
+        ref = '1:0:19:1:2:3:4:0:0:0:'
+        e._mapped_info_by_ref = {ref: [{'source_id': 'a', 'channel_id': 'x', 'mode': 'srp'}]}
+        svc = {'ref': ref, 'name': 'X'}
+        self.assertEqual(e.owner(svc)['channel_id'], 'x')
+        e._set_owner([ref], {'source_id': 'b', 'channel_id': 'y', 'mode': 'manual'})
+        self.assertEqual(e.owner(svc)['channel_id'], 'y')
+        e._blocked = set(e._ref_lookup_keys(ref))
+        self.assertIsNone(e.owner(svc))
+        self.assertTrue(e.is_blocked(ref))
+
+
+class ThemePolish(unittest.TestCase):
+    def text(self, rel):
+        return (PLUGIN / rel).read_text(encoding='utf-8')
+
+    def test_rule_is_soft_and_text_readable(self):
+        src = self.text('ui/theme.py')
+        self.assertIn('RULE = "#4A3350"', src)
+        self.assertNotIn('#DCE6F2', src)
+        self.assertIn('DIM_TEXT = "#BBAEBC"', src)
+        self.assertIn('LIST_SELECTED_IDLE', src)
+
+    def test_selection_stays_visible_in_inactive_columns(self):
+        src = self.text('ui/simple_mapping.py')
+        body = src[src.index('    def set_focus('):src.index('    def current_index(')]
+        self.assertIn('setBackgroundColorSelected', body)
+        self.assertIn('LIST_SELECTED_IDLE_INT', body)
+        # The colour path keeps selection enabled; the fallback is the old rule.
+        self.assertLess(body.index('setSelectionEnable(1)'), body.index('setSelectionEnable(1 if on else 0)'))
+
+    def test_titles_use_one_separator(self):
+        for p in (PLUGIN / 'ui').glob('*.py'):
+            self.assertNotIn('EPG MANAGER  \u2022', p.read_text(encoding='utf-8'), p.name)
+
+
+class SimpleHome(unittest.TestCase):
+    """The pure helpers are run from the source: main.py needs Enigma2."""
+    SRC = (PLUGIN / 'ui/main.py').read_text(encoding='utf-8')
+
+    def helper(self, name):
+        import textwrap
+        start = self.SRC.index('    def %s(' % name)
+        rest = self.SRC[start + 8:]
+        ends = [i for i in (rest.find('\n    def '), rest.find('\n    @')) if i >= 0]
+        ns = {'T': lambda text: text, 'num': '{:,}'.format, 'i18n': None}
+        exec(textwrap.dedent(self.SRC[start:start + 8 + min(ends)]), ns)
+        return ns[name]
+
+    def test_headline(self):
+        head, now = self.helper('_headline'), 1000000000
+        good = {'ok': True, 'timestamp': now - 3600}
+        self.assertEqual(head(False, good, False, 3924, now), ('3,924', 'channels with a guide', 'good'))
+        self.assertEqual(head(True, good, False, 1, now)[0], 'Updating')
+        self.assertEqual(head(False, {}, False, 0, now)[1], 'load your guide')
+        self.assertEqual(head(False, dict(good, ok=False), False, 1, now)[2], 'bad')
+        self.assertEqual(head(False, good, True, 1, now)[2], 'bad')
+        self.assertEqual(head(False, dict(good, timestamp=now - 3 * 86400), False, 1, now)[1], '3 days old')
+
+    def test_status_line(self):
+        line = self.helper('_status')
+        self.assertEqual(line([], [], True, '13:15'), 'Everything is up to date.  Next update at 13:15.')
+        self.assertIn('see Settings', line([], [], True, ''))
+        self.assertIn('repair is off', line([], [], False, '13:15'))
+        self.assertEqual(line(['A', 'B', 'C', 'D'], ['E'], True, '13:15'), 'Offline: E.  Late: A, B, C +1.  Next update at 13:15.')
+
+    def test_last_update_in_calendar_days(self):
+        import time
+        when = self.helper('_updated')
+        when.__globals__['time'] = time
+        noon = time.mktime((2026, 12, 24, 12, 0, 0, 0, 0, -1))
+        self.assertEqual(when(noon - 2 * 3600, noon), 'Updated 10:00')
+        self.assertEqual(when(noon - 14 * 3600, noon), 'Updated yesterday')
+        self.assertEqual(when(noon - 37 * 3600, noon), '2 days ago')
+
+    def test_real_logo_comes_from_the_receiver(self):
+        _load()
+        from EPGManager.core import source_logo
+        rows = {'ext_epgscrapers_osn::mbc1.ae@sd': {'refs': ['4097:0:1:A:B:C:D:0:0:0:x', '1:0:19:1:2:3:4:0:0:0:']}}
+        disk = {'/media/hdd/piconProv/BEIN.png', '/picon/1_0_1_1_2_3_4_0_0_0.png'}
+        find = lambda name: source_logo.find('ext_epgscrapers_' + name, lambda: rows, exists=disk.__contains__)
+        self.assertEqual(find('bein'), '/media/hdd/piconProv/BEIN.png')
+        self.assertEqual(find('shahid'), '/picon/1_0_1_1_2_3_4_0_0_0.png')
+        self.assertEqual(find('osn'), '')
+        self.assertEqual(find('elcinema'), '')
+
+    def test_sphere_counts_ids_on_and_off(self):
+        orb = self.helper('_orb_words')
+        self.assertEqual(orb({}, 79, 20), ('79%', 'of IDs have a guide', '79 ON', '20 OFF', 79))
+        self.assertEqual(orb({'running': True, 'percent': 72}, 79, 20)[0], '72%')
+        self.assertEqual(orb({}, 0, 0)[1], 'No data yet')
+
+    def test_ids_and_round_meter(self):
+        _load()
+        from EPGManager.core import source_board
+        rows = {'a': {'channels': 99, 'active_channels': 79}, 'b': {'channels': 5, 'active_channels': 9}, 'c': {}}
+        self.assertEqual(source_board.counts(rows), (84, 20))
+        self.assertEqual(source_board.counts(rows, ('a',)), (79, 20))
+        self.assertEqual(source_board.counts(None), (0, 0))
+        dial = source_board.dial
+        self.assertEqual([dial(16, 16, 25), dial(96, 97, 25), dial(1, 269, 25), dial(0, 0, 25)], [(25, 100), (24, 98), (1, 1), (0, 0)])
+
+    def test_menu(self):
+        self.assertIn('BUTTONS = ("Update now", "My channels", "Channels to choose", "Guide sources", "Settings")', self.SRC)
+        for gone in ('open_guide', 'open_tools', 'undo_repairs'):
+            self.assertNotIn(gone, self.SRC)
+        repaired = (PLUGIN / 'ui/repaired.py').read_text(encoding='utf-8')
+        self.assertIn('"yellow": self.undo_repairs', repaired)
+        check = (PLUGIN / 'ui/system_check.py').read_text(encoding='utf-8')
+        self.assertIn('"blue": self.open_logs', check)
+        for name in (PLUGIN / 'ui').glob('*.py'):
+            self.assertNotIn('Screens.ChoiceBox', name.read_text(encoding='utf-8'), name)
+
+
+class CinemaMenu(unittest.TestCase):
+    SRC = (PLUGIN / 'ui/cinema.py').read_text(encoding='utf-8')
+
+    def func(self, name):
+        start = self.SRC.index('def %s(' % name)
+        ns = {'T': lambda text: text, 'num': '{:,}'.format, 'i18n': None}
+        exec(self.SRC[start:self.SRC.index('\n\n\n', start)], ns)
+        return ns[name]
+
+    def test_choices_answer_like_choicebox(self):
+        split = self.func('split_choice')
+        self.assertEqual(split(('A', 'a')), ('A', '', ('A', 'a')))
+        self.assertEqual(split(('A', 'a', 'why')), ('A', 'why', ('A', 'a')))
+
+    def test_window_follows_the_cursor(self):
+        window = self.func('window')
+        self.assertEqual(window(0, 0, 8, 20), 0)
+        self.assertEqual(window(8, 0, 8, 20), 1)
+        self.assertEqual(window(19, 0, 8, 20), 12)
+        self.assertEqual(window(3, 12, 8, 20), 3)
+
+    def test_art_is_packaged(self):
+        files = (PLUGIN / 'PACKAGE_MANIFEST.txt').read_text(encoding='utf-8').split()
+        for name in ('hero', 'tile1', 'tile5', 'tile_focus', 'percent', 'reel', 'dial0', 'dial30', 'row', 'row_on', 'setting', 'setting_on'):
+            self.assertIn('icons/cinema/%s.png' % name, files)
+            self.assertTrue((PLUGIN / 'icons/cinema' / (name + '.png')).exists())
+
+    def test_receiver_check_in_plain_words(self):
+        import textwrap
+        src = (PLUGIN / 'ui/system_check.py').read_text(encoding='utf-8')
+        ns = {'T': lambda text: text, 'num': '{:,}'.format, 'i18n': None}
+        exec(textwrap.dedent(src[src.index('    def plain_rows('):src.index('    def _paint(')]), ns)
+        rows = ns['plain_rows']({'mapped_refs': 1000, 'duplicate_owner_refs': 0, 'checks': [
+            {'name': 'A', 'source_id': 'a', 'status': 'WARN'}, {'name': 'B', 'source_id': 'b', 'status': 'FAIL'},
+            {'name': 'TIMEZONE / NOW', 'status': 'PASS'}]})
+        self.assertEqual([r[2] for r in rows], ['Good', 'Late', 'Good', 'Good', 'Good'])
+        self.assertIn('1 of 2 guide sources', rows[0][0])
+        self.assertIn('B sends no', rows[1][0])
+        self.assertEqual(ns['plain_rows']({}), [])
+
+    def test_channel_filter_and_search(self):
+        import textwrap
+        src = (PLUGIN / 'ui/simple_mapping.py').read_text(encoding='utf-8')
+        ns = {'T': lambda text: text, 'num': '{:,}'.format, 'i18n': None}
+        exec(textwrap.dedent(src[src.index('    def visible('):src.index('    def open_options(')]), ns)
+        ok, none = {'name': 'MBC 1', '_state': 'ok'}, {'name': 'MBC 5', '_state': 'none'}
+        see = ns['visible']
+        self.assertTrue(see(ok, False, ''))
+        self.assertFalse(see(ok, True, ''))
+        self.assertTrue(see(none, True, 'mbc'))
+        self.assertFalse(see(none, False, 'osn'))
+
+    def test_every_setting_is_explained(self):
+        src = (PLUGIN / 'ui/settings.py').read_text(encoding='utf-8')
+        ns = {'T': lambda text: text, 'num': '{:,}'.format, 'i18n': None}
+        import textwrap
+        exec(textwrap.dedent(src[src.index('    TEXTS = {'):src.index('    _ALL_FIELDS = (')]), ns)
+        self.assertEqual(set(ns['SETTINGS'] + ns['ACTIONS']), set(ns['TEXTS']))
+        self.assertLessEqual(len(ns['SETTINGS'] + ns['ACTIONS']), 14)
+        for key in ns['ACTIONS']:
+            self.assertIn('key == "%s"' % key, src)
+        body = textwrap.dedent(src[src.index('    def in_words('):src.index('    def list_rows(self)')]).replace('@classmethod\n', '')
+        exec('def _local_clock(v): return "%02d:%02d" % tuple(v)\n' + body, ns)
+        cls = types.SimpleNamespace()
+        changed, shown = ns['next_value'], ns['in_words']
+        self.assertEqual(changed(cls, 'native_import_time', [0, 0], -1), [23, 55])
+        self.assertEqual(changed(cls, 'epg_days', 14, 1), 14)
+        self.assertIs(changed(cls, 'auto_fix', True, 1), False)
+        self.assertEqual(shown(cls, 'epg_days', 1), '1 day')
+        for gone in ('performance_mode', 'native_clear_before_import', 'good_guide'):
+            self.assertNotIn(gone, src)
+
+
+class SameChannel(unittest.TestCase):
+    def test_compare(self):
+        _load()
+        from EPGManager.core.same_channel import compare, key
+        for name, guide, want in (
+                ('MBC 1 4K', 'MBC1', 'same'), ('MYHD MBC MAX HD', 'MBC MAX', 'same'), ('MBC MASER 2 LQ', 'MBC Masr2', 'same'),
+                ('beIN SPORTS 1 ENGLISH RAW', 'beINSPORTS1EN', 'same'), ('ALKASS 1 HD', 'Al Kass One', 'same'),
+                ('AD SPORTS 3 HD', 'Abu Dhabi Sports 3', 'same'), ('ROTANA + HD', 'Rotana + HD', 'same'),
+                ('MA ARRIYADIA HD2', 'Arryadia HD2', 'same'), ('MBC DRAMA+ HD', 'MBC Drama', 'other'),
+                ('\u0643\u0644\u0628\u0634 2', 'MBC Masr2', 'other'), ('BEIN MOVIES 2 UHD', 'beINMOVIES1', 'other'),
+                ('Disney+ 3 4K', 'Disney Channel', 'other'), ('MBC MAX HD +6H', 'MBC MAX', 'other'),
+                ('AL JAZEERA ENG', 'Al Jazeera', 'other'), ('UK AL JAZEERA', 'Al Jazeera', 'ask'),
+                ('MT AL JAZEERA - ENGLISH', 'Al Jazeera English', 'same'), ('MBC Drama+ 4K', '\u0625\u0645 \u0628\u064a \u0633\u064a \u062f\u0631\u0627\u0645\u0627', 'other'),
+                ('AL JAZEERA DOC', 'Al Jazeera', 'ask'), ('MBC MASR DRAMA 4K', 'MBC Masr', 'ask'), ('', 'MBC1', 'ask')):
+            self.assertEqual(compare(name, guide), want, (name, guide))
+        self.assertEqual(key('MBC 1 HD'), key('MBC1 4K'))
+        self.assertNotEqual(key('MBC 1'), key('MBC 2'))
+
+
+class Choose(unittest.TestCase):
+    def setUp(self):
+        _load()
+        import EPGManager.core.auto_fix as auto_fix
+        import EPGManager.core.mapping_store as mapping_store
+        self.fix, self.dir = auto_fix, tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, 'choose')
+        self.store = mapping_store.MappingStore(os.path.join(self.dir, 'map.json'))
+        self.refs = ['1:0:19:%X:1:1:1:0:0:0:' % i for i in range(1, 5)]
+        found = {}
+        row = {'source_id': 'src', 'channel_id': 'Jaz', 'display_name': 'Al Jazeera', '_guide_hours': 72.0}
+        for name, ref in zip(('JAZ DOC HD', 'JAZ DOC 4K', 'OTHER'), self.refs):
+            auto_fix.add_question(found, {'name': name, 'ref': ref}, {'label': 'AR', 'kind': 'bouquet'}, dict(row), lambda s: 'Source')
+        auto_fix._write(self.path, {'ask': list(found.values()), 'no': []})
+
+    def test_one_question_for_one_name(self):
+        ask = self.fix.questions(self.path)
+        self.assertEqual([len(q['refs']) for q in ask], [2, 1])
+        self.assertEqual(ask[0]['choices'], [['src', 'Jaz', 'Al Jazeera', 'Source', 72]])
+        self.assertEqual(os.stat(self.path).st_mode & 0o077 if os.name != 'nt' else 0, 0)
+
+    def test_settled_elsewhere(self):
+        self.store.set('src', 'mine', [self.refs[0], self.refs[2]], mode='manual')
+        ask = self.fix.open_questions(self.path, self.store)
+        self.assertEqual([q['refs'] for q in ask], [[self.refs[1]]])
+
+    def test_no_is_remembered(self):
+        first = self.fix.open_questions(self.path, self.store)[0]
+        self.assertEqual(self.fix.answer(first, None, self.path), 1)
+        row = {'source_id': 'src', 'channel_id': 'JAZ'}
+        self.assertIn(self.fix.refusal('jaz doc fhd', row), self.fix.refused(self.path))
+        self.assertNotIn(self.fix.refusal('OTHER', row), self.fix.refused(self.path))
+
+
+class DaysOfGuide(unittest.TestCase):
+    def test_far_events_are_not_loaded(self):
+        _load()
+        from EPGManager.core.direct_native_import import FirstWriteFlushProxy
+        now = int(time.time())
+        proxy = FirstWriteFlushProxy(None, False, 2)
+        near, far = (now + 3600, 60, 'a'), (now + 5 * 86400, 60, 'b')
+        self.assertEqual(list(proxy._near([near, far])), [near])
+        self.assertEqual(proxy.too_far, 1)
+        self.assertEqual(len(list(FirstWriteFlushProxy(None, False, 0)._near([near, far]))), 2)
+
+    def test_no_schedule_is_not_a_programme(self):
+        _load()
+        from EPGManager.core.direct_native_import import FirstWriteFlushProxy
+        proxy = FirstWriteFlushProxy(None, False, 0)
+        real, fake = (1, 60, 'News'), (2, 60, ' \u062c\u062f\u0648\u0644 \u0627\u0644\u0628\u0631\u0627\u0645\u062c \u063a\u064a\u0631 \u0645\u062a\u0627\u062d')
+        self.assertEqual(proxy._near([real, fake]), [real])
+        self.assertEqual(proxy._near((fake,)), ())
+        self.assertEqual(proxy._near(fake), ())
+        self.assertEqual(proxy._near(real), real)
+
+
+class Languages(unittest.TestCase):
+    def setUp(self):
+        _load()
+        from EPGManager.core import i18n
+        self.i18n = i18n
+        self.addCleanup(i18n.use, 'en')
+
+    def words(self, code):
+        self.i18n.use(code)
+        return self.i18n._CACHE['words']
+
+    def test_same_texts_and_same_values(self):
+        import re
+        fr, ar = self.words('fr'), self.words('ar')
+        self.assertEqual(set(fr), set(ar))
+        self.assertGreater(len(fr), 250)
+        marks = lambda t: re.findall(r'%(?:\.\d+)?[dsf]', t)
+        for table in (fr, ar):
+            for key, text in table.items():
+                self.assertTrue(text.strip(), key)
+                self.assertEqual(marks(key), marks(text), key)
+
+    def test_every_text_of_the_screens_is_translated(self):
+        import ast
+        known = set(self.words('fr'))
+        for path in list((PLUGIN / 'ui').glob('*.py')) + [PLUGIN / 'core/source_board.py', PLUGIN / 'core/i18n.py']:
+            for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+                if isinstance(node, ast.Call) and getattr(node.func, 'id', '') == 'T' and isinstance(node.args[0], ast.Constant):
+                    self.assertIn(node.args[0].value, known, path.name)
+        import textwrap
+        src = (PLUGIN / 'ui/settings.py').read_text(encoding='utf-8')
+        ns = {}
+        exec(textwrap.dedent(src[src.index('    TEXTS = {'):src.index('    _ALL_FIELDS = (')]), ns)
+        for pair in ns['TEXTS'].values():
+            self.assertTrue(set(pair) <= known, pair)
+        from EPGManager.core import list_country, source_board
+        self.assertTrue({x[0] for x in list_country.COUNTRIES.values()} | {source_board.ARABIC, source_board.WORLD} <= known)
+
+    def test_choice_and_fallback(self):
+        i18n, path = self.i18n, os.path.join(tempfile.mkdtemp(), 'lang')
+        self.assertEqual(i18n.choice(path), '')
+        i18n.set_choice('ar', path)
+        self.assertEqual(i18n.choice(path), 'ar')
+        i18n.set_choice('', path)
+        self.assertEqual(i18n.choice(path), '')
+        i18n.use('de')
+        self.assertEqual((i18n.current(), i18n.T('Settings'), i18n.num(12345)), ('en', 'Settings', '12,345'))
+        i18n.use('fr')
+        self.assertEqual((i18n.T('Settings'), i18n.T('no such text'), i18n.num(12345)), ('R\u00e9glages', 'no such text', '12\u00a0345'))
+        self.assertEqual(i18n.progress({'stage': 'NATIVE IMPORT', 'native': {'imported_events': 1000}}), 'Chargement du guide, 1\u00a0000 programmes')
+
+
+class OldGuides(unittest.TestCase):
+    def test_old_guide(self):
+        _load()
+        from EPGManager.core import source_board, source_fast_status as fast
+        now, day = 1798100000, 86400
+        self.assertTrue(fast.old_guide({'remote_updated': now - 57 * day, 'checked': now}))
+        # Checked long ago, but the file was new at that moment.
+        self.assertFalse(fast.old_guide({'remote_updated': now - 41 * day, 'checked': now - 40 * day}))
+        self.assertFalse(fast.old_guide({'remote_updated': 0, 'checked': now}))
+        self.assertFalse(fast.old_guide(None))
+        row = {'x': {'remote_updated': now - 57 * day, 'checked': now, 'online': True}}
+        self.assertEqual(source_board.health({'id': 'x'}, {}, row), ('Old guide', 'bad'))
+        self.assertIn('is old', source_board.describe({'id': 'x'}, True, {}, row, {}))
+
+    def test_a_useless_source_is_never_used(self):
+        _load()
+        from EPGManager.core import auto_fix
+
+        class Store(object):
+            _canonical_ref_key = staticmethod(lambda r: r)
+            is_ignored = staticmethod(lambda r: False)
+
+        class Engine(object):
+            store = Store()
+            groups = [{'kind': 'bouquet', 'label': 'PL | SPORT', 'key': 'p'}]
+            is_blocked = staticmethod(lambda r: False)
+            _guide_strength = staticmethod(lambda s, c: (0, None, False))
+            services = staticmethod(lambda g: [{'ref': '1:0:1:%d:0:0:0:0:0:0:' % i, 'name': n} for i, n in enumerate(('A', 'B', 'C'))])
+            owner = staticmethod(lambda s: {'A': {'source_id': 'old', 'channel_id': 'a', 'mode': 'auto'},
+                                            'B': {'source_id': 'old', 'channel_id': 'b', 'mode': 'manual'}}.get(s['name']))
+        foreign = lambda s, c: ('source_off', {'source_id': 'old', 'channel_id': 'c', 'display_name': 'C'}) if s['name'] == 'C' \
+            else ('fix', {'source_id': 'new', 'channel_id': 'a', 'display_name': 'A'})
+        report, records = auto_fix.analyse(Engine(), 3, None, foreign, 5, {'old'})
+        self.assertEqual((report['with_guide'], report['dead'], report['fix'], report['advice']), (1, 1, 1, []))
+        self.assertEqual(records[0]['source_id'], 'new')
+
+
+class ForeignLists(unittest.TestCase):
+    def setUp(self):
+        _load()
+        from EPGManager.core import auto_fix, list_country, source_board
+        self.fix, self.lc, self.board = auto_fix, list_country, source_board
+
+    def test_country_of_a_list(self):
+        for label, code in (('FR | FRANCE HEVC VIP', 'FR'), ('pTV ITALY', 'IT'), ('Royaume-Uni', 'GB'), ('ALLEMANDES (Deutsch)', 'DE'),
+                            ('AR | BEIN', ''), ('FRANCE ARABE', ''), ('MY MALAYSIA', ''), ('OSN+', ''),
+                            ('Scandinavie (Danemark Norway Sweden)', '')):
+            self.assertEqual(self.lc.list_country(label), code, label)
+
+    def test_same_name(self):
+        for a, b, c in (('TF1 FHD', 'TF1', 'FR'), ('13EME RUE HD', '13\u00e8me RUE', 'FR'), ('ITALIA 1 HD', 'Italia Uno', 'IT'),
+                        ('Sky Crime', 'Sky Crime - 414 - 128', 'IT'), ('RTL 2 HD', 'RTL II', 'DE'), ('SRF 2 HD', 'SRF zwei', 'CH'),
+                        ('DE NAT GEO HD', 'National Geographic', 'DE'), ('NICK JR', 'Nick Junior', 'IT')):
+            self.assertTrue(self.lc.same_name(a, b, c), (a, b))
+        for a, b, c in (('DISNEY JUNIOR HD', 'Disney Channel', 'PT'), ('Ziggo Sport 2', 'Ziggo Sport 3', 'NL'), ('CANAL+ SPORT', 'CANAL+', 'FR'),
+                        ('National Geographic Wild', 'National Geographic', 'FR'), ('NOW Rock', "Now 90's", 'GB'), ('HD', 'HD', 'FR'),
+                        ('DISNEY CHANNEL+1', 'Disney Channel', 'FR')):
+            self.assertFalse(self.lc.same_name(a, b, c), (a, b))
+
+    def row(self, **change):
+        return dict({'_precision_auto': True, '_precision_confidence': 960, '_suggestion_active': True, '_guide_class': 1,
+                     'source_id': 'fr', 'channel_id': 'TF1.fr', 'display_name': 'TF1'}, **change)
+
+    def test_pick_foreign(self):
+        where = lambda sid: {'FR'} if sid == 'fr' else {'IT'}
+        pick = lambda *rows: self.fix.pick_foreign(rows, 'TF1 HD', 'FR', where)[0]
+        self.assertEqual(pick(self.row()), 'fix')
+        self.assertEqual(pick(self.row(_suggestion_active=False)), 'source_off')
+        self.assertEqual(pick(self.row(_suggestion_active=False), self.row()), 'fix')
+        for change in ({'source_id': 'it'}, {'display_name': 'TF1 Series'}, {'_precision_confidence': 900}, {'_guide_class': 3},
+                       {'_precision_auto': False}):
+            self.assertEqual(pick(self.row(**change)), 'none', change)
+
+    def test_budget_follows_memory(self):
+        self.assertEqual(self.fix.foreign_budget(250), 0)
+        self.assertEqual(self.fix.foreign_budget(600), 5120)
+        self.assertEqual(self.fix.foreign_budget(4000), self.fix.MAX_FOREIGN)
+
+    def test_analyse_counts_advice_and_budget(self):
+        store = types.SimpleNamespace(_canonical_ref_key=lambda r: r, is_ignored=lambda r: False)
+        names = ['TF1', 'M6', 'W9', 'Off 1', 'Off 2']
+
+        class Engine(object):
+            groups = [{'kind': 'bouquet', 'key': 'f', 'label': 'FR | TNT'}, {'kind': 'bouquet', 'key': 'x', 'label': 'PPV'}]
+
+            def __init__(self):
+                self.store = store
+
+            def services(self, g):
+                return [{'name': n, 'ref': g['key'] + n} for n in names]
+
+            is_blocked = staticmethod(lambda ref: False)
+            owner = staticmethod(lambda s: None)
+        off = lambda n: ('source_off', self.row(source_id='pl', display_name=n))
+        foreign = lambda s, c: off(s['name']) if s['name'].startswith('Off') else ('fix', self.row(display_name=s['name'], channel_id=s['name']))
+        report, records = self.fix.analyse(Engine(), 3, None, foreign, 2)
+        self.assertEqual((report['fix'], report['source_off'], report['none']), (2, 2, 6))
+        self.assertEqual(report['advice'], [['pl', 2, ['Off 1', 'Off 2']]])
+        self.assertEqual(report['used'], {'fr': 2})
+        self.assertEqual(len(records), 2)
+
+    def test_board(self):
+        b = self.board
+        items = [{'id': 'a', 'name': 'beIN', 'group': 'EPG SCRAPERS'}, {'id': 'f', 'name': 'France TNT', 'countries': ['FR', 'BE'], 'provider': 'RYTEC'},
+                 {'id': 'g', 'name': 'France', 'countries': ['FR'], 'provider': 'EPGSHARE'}, {'id': 'i', 'name': 'News', 'countries': ['INT']},
+                 {'id': 'u', 'name': 'UK', 'countries': ['UK'], 'provider': 'RYTEC'}]
+        groups = b.groups(items, {'a', 'f'}, {'f': 9})
+        self.assertEqual([g[0] for g in groups], [b.ARABIC, 'France', 'United Kingdom', b.WORLD])
+        self.assertEqual((groups[1][2], groups[1][3], b.label_of(groups[1][1][1])), (1, 9, 'France (EPGShare)'))
+        tips = b.suggestions(items, {'a', 'f'}, [['u', 40, ['ITV']], ['g', 500, []], ['f', 900, []], ['i', 2, []], ['gone', 99, []]])
+        self.assertEqual([(t[0]['id'], t[1]) for t in tips], [('g', 500), ('u', 40)])
+        self.assertEqual(b.health(items[0], {'a': {'ok': True, 'active_channels': 0}}, {}), ('No programmes', 'bad'))
+        self.assertEqual(b.health(items[1], {}, {'f': {'online': True, 'checked': 5}}), ('Good', 'good'))
+        self.assertEqual(b.health(items[1], {}, {}), ('Not checked yet', 'unknown'))
+        self.assertIn('500 of your channels', b.describe(items[2], False, {}, {}, {}, 500))
+        self.assertEqual(b.age(1000, 1000 + 3 * 86400), '3 days ago')
+
+
+class OneSource(unittest.TestCase):
+    def test_one_source_keeps_the_totals_of_home(self):
+        _load()
+        from EPGManager.core import activity_store, epg_cycle
+        saved = {}
+        real = (activity_store.load, activity_store.update, activity_store.record_cycle)
+        activity_store.load = lambda *a: {'last_import': {'written_services': 3867, 'timestamp': 5}}
+        activity_store.update = lambda section, values, *a: saved.__setitem__(section, dict(values))
+        activity_store.record_cycle = lambda **v: saved.__setitem__('cycle', v)
+        try:
+            for scope, one in (('SOURCE IMPORT', True), ('FAST IMPORT', False)):
+                saved.clear()
+                stamps = []
+                manager = types.SimpleNamespace(_busy=False, is_busy=lambda: False, _finish_job=lambda: None)
+                config = types.SimpleNamespace(set_last_native_import=stamps.append)
+                runner = epg_cycle.EPGCycleRunner(manager, config, preferences=object(), scope_label=scope)
+                runner._worker = lambda: None
+                self.assertTrue(runner.start())
+                runner._native_done({'ok': True, 'imported_events': 1}, {}, {})
+                self.assertEqual(saved.get('last_import', {}).get('written_services'), 3867 if one else None)
+                self.assertEqual('cycle' in saved, not one)
+                self.assertEqual(bool(stamps), not one)
+        finally:
+            activity_store.load, activity_store.update, activity_store.record_cycle = real
+
+
+class CleanUp(unittest.TestCase):
+    def test_screens_leave_the_names_of_enigma2_alone(self):
+        """A Screen is a dict with its own methods: self.items = [...] crashes
+        the receiver when the screen closes, self.shown is a flag."""
+        import ast
+        taken = set(dir(dict)) | set('shown show hide close execBegin execEnd doClose setTitle getTitle title setFocus setDesktop '
+                                     'applySkin createGUIScreen deleteGUIScreen createSummary addSummary removeSummary session '
+                                     'instance desktop onClose onShow onHide onLayoutFinish onShown helpList active screenPath'.split())
+        for path in (PLUGIN / 'ui').glob('*.py'):
+            for cls in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+                if not isinstance(cls, ast.ClassDef) or not any('Screen' in ast.unparse(b) for b in cls.bases):
+                    continue
+                for node in ast.walk(cls):
+                    name = ''
+                    if isinstance(node, ast.FunctionDef) and node in cls.body:
+                        name = node.name
+                    elif isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store) and ast.unparse(node.value) == 'self':
+                        name = node.attr
+                    if name not in ('session', '__init__'):
+                        self.assertNotIn(name, taken, '%s: %s.%s' % (path.name, cls.name, name))
+
+    def test_removed_parts_are_gone(self):
+        for gone in ('online_update.py', 'ui/channel_mapping.py', 'ui/guide.py', 'ui/url_repair.py', 'sources/snrt.py'):
+            self.assertFalse((PLUGIN / gone).exists(), gone)
+        self.assertEqual((PLUGIN / 'plugin.py').read_text(encoding='utf-8').count('WHERE_PLUGINMENU'), 1)
+
+    def test_every_import_resolves(self):
+        import ast
+        for path in PLUGIN.rglob('*.py'):
+            pkg = path.relative_to(PLUGIN).parts[:-1]
+            for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+                if not isinstance(node, ast.ImportFrom) or not node.level:
+                    continue
+                base = PLUGIN.joinpath(*pkg[:len(pkg) - node.level + 1])
+                target = base.joinpath(*node.module.split('.')) if node.module else base
+                if target.with_suffix('.py').exists():
+                    text = target.with_suffix('.py').read_text(encoding='utf-8')
+                    for a in node.names:
+                        self.assertRegex(text, r'\b%s\b' % a.name, '%s: %s' % (path.name, a.name))
+                    continue
+                self.assertTrue(target.is_dir(), '%s: %s' % (path.name, node.module))
+                init = (target / '__init__.py').read_text(encoding='utf-8')
+                for a in node.names:
+                    self.assertTrue((target / (a.name + '.py')).exists() or (target / a.name).is_dir() or a.name in init
+                                    or (target / 'plugin.py').exists() and a.name == 'plugin', '%s: %s' % (path.name, a.name))
+
+    def test_module_attributes_exist(self):
+        """module.name() used on one of our modules must still be defined."""
+        import ast
+        import re
+        texts = dict((p.stem, p.read_text(encoding='utf-8')) for p in (PLUGIN / 'core').glob('*.py'))
+        for path in PLUGIN.rglob('*.py'):
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            names = {}
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.level and (node.module or '') in ('', 'core'):
+                    for a in node.names:
+                        if a.name in texts:
+                            names[a.asname or a.name] = a.name
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in names:
+                    mod = names[node.value.id]
+                    self.assertRegex(texts[mod], r'(?m)(def|class) %s\b|^[^\n=]*\b%s\b[^\n]*=|import .*\b%s\b' % ((node.attr,) * 3),
+                                     '%s: %s.%s' % (path.name, mod, node.attr))
+
+    def test_cleaner_keeps_what_matters(self):
+        _load()
+        from EPGManager.core import storage_hygiene as sh
+        root = tempfile.mkdtemp()
+        epg = os.path.join(root, 'etc/epgmanager_epg')
+        maps, backups = os.path.join(epg, 'epgmanager_channels'), os.path.join(epg, 'backups')
+        os.makedirs(maps); os.makedirs(backups)
+        now = time.time()
+
+        def put(path, days):
+            with open(path, 'w') as fh:
+                fh.write('x' * 10)
+            os.utime(path, (now - days * 86400,) * 2)
+        put(os.path.join(epg, 'osn.xml'), 5); put(os.path.join(epg, 'osn.xml.lastgood'), 60)
+        put(os.path.join(epg, 'bein.xml'), 1); put(os.path.join(epg, 'rytec.channels.xml'), 90)
+        put(os.path.join(epg, 'mine.xml'), 90)
+        for i in range(4):
+            put(os.path.join(epg, 'rytec.channels.xml.pre-exclusive-%d' % i), 9 - i)
+        put(os.path.join(backups, 'my-own-copy.tar.gz'), 300)
+        for i in range(8):
+            d = os.path.join(backups, 'pre-upgrade-2026%d' % i)
+            os.mkdir(d); put(os.path.join(d, 'a'), 1); os.utime(d, (now - (20 - i) * 86400,) * 2)
+        done = sh.clean_leftovers(root, ['osn', 'bein'], now)
+        self.assertEqual(done['files'], 2 + 2 + 3)
+        left = sorted(os.listdir(epg))
+        self.assertEqual([x for x in left if 'pre-' in x], ['rytec.channels.xml.pre-exclusive-2', 'rytec.channels.xml.pre-exclusive-3'])
+        for keep in ('bein.xml', 'mine.xml', 'rytec.channels.xml'):
+            self.assertIn(keep, left)
+        self.assertIn('my-own-copy.tar.gz', os.listdir(backups))
+        self.assertIn('pre-upgrade-20267', os.listdir(backups))
+        self.assertEqual(sh.clean_leftovers(root, ['osn', 'bein'], now)['files'], 0)
+
+
+class AutoFix(unittest.TestCase):
+    def setUp(self):
+        _load()
+        import EPGManager.core.auto_fix as auto_fix
+        import EPGManager.core.mapping_store as mapping_store
+        self.fix = auto_fix
+        self.dir = tempfile.mkdtemp()
+        self.store = mapping_store.MappingStore(os.path.join(self.dir, 'map.json'))
+        self.paths = [os.path.join(self.dir, n) for n in ('state', 'undo', 'off')]
+
+    ROW = {'_precision_auto': True, '_precision_confidence': 950, '_suggestion_active': True, '_guide_label': '7d guide',
+           '_guide_class': 0, '_guide_hours': 160, 'source_id': 'src', 'channel_id': 'Mbc1', 'display_name': 'MBC1'}
+
+    def test_pick_needs_every_proof(self):
+        self.assertEqual(self.fix.pick([self.ROW])[0], 'fix')
+        for change in ({'_precision_auto': False}, {'_precision_confidence': 800},
+                       {'_guide_label': ''}, {'_guide_hours': 2}):
+            self.assertEqual(self.fix.pick([dict(self.ROW, **change)])[0], 'review', change)
+        unsure = dict(self.ROW, _precision_auto=False)
+        self.assertEqual(self.fix.pick([unsure], name='MBC 1 4K')[0], 'fix')
+        self.assertEqual(self.fix.pick([unsure], name='MBC 2 4K')[0], 'none')
+        self.assertEqual(self.fix.pick([dict(unsure, _guide_hours=2)], name='MBC 1 4K')[0], 'review')
+        no = {self.fix.refusal('MBC 1 HD', self.ROW)}
+        self.assertEqual(self.fix.pick([self.ROW], name='MBC 1 4K', refused=no)[0], 'none')
+        self.assertEqual(self.fix.pick([dict(self.ROW, _guide_class=3)])[0], 'none')
+        self.assertEqual(self.fix.pick([dict(self.ROW, _suggestion_current=True)])[0], 'none')
+        self.assertEqual(self.fix.pick([dict(self.ROW, _suggestion_active=False)])[0], 'source_off')
+        self.assertEqual(self.fix.pick([])[0], 'none')
+
+    def test_arabic_place(self):
+        def ok(label, name, orbital=None):
+            group = {'kind': 'bouquet' if orbital is None else 'sat', 'label': label}
+            return self.fix.arabic_place(group, {'name': name, 'orbital': orbital})
+        for label, name in (('AR | KIDS 4K', 'CARTOON NETWORK HD'), ('pTV ARABIC', 'DISCOVERY'), ('pTV SPORTS AR', 'ALKASS 1'),
+                            ('MAGHR\u00c8BINES (DZ/MA/TN)', 'FRANCE 24'), ('Favourites', 'MBC 1 HD'), ('Favourites', 'Rotana Cinema'),
+                            ('AR | EGYPT', 'ON E HD')):
+            self.assertTrue(ok(label, name), (label, name))
+        for label, name in (('MY MALAYSIA', 'CNN'), ('FR | BEIN', 'BEIN MOVIES 1'), ('pTV TURKEY', 'BEIN MOVIES 1'),
+                            ('CANADA ( CA )', 'CBC'), ('Favourites', 'DISCOVERY HD'), ('KR KOREA', 'MBC HD'),
+                            ('AR | EGYPT', 'ONE HD')):
+            self.assertFalse(ok(label, name), (label, name))
+        self.assertTrue(ok('7.0W', 'NAT GEO', -7.0))
+        self.assertFalse(ok('19.2E', 'TLC', 19.2))
+        self.assertTrue(ok('42.0E', 'AL JAZEERA', 42.0))
+
+    def refs(self, cid):
+        return (self.store._data['mappings'].get('src::' + cid) or {}).get('refs') or []
+
+    def test_apply_keeps_the_choices_of_the_user_and_undo(self):
+        r = ['1:0:19:%X:1:1:1:0:0:0:' % i for i in range(1, 8)]
+        self.store.set('src', 'manual', [r[0]], mode='manual')
+        self.store.set('src', 'dead', [r[1], r[2]], mode='auto')
+        self.store.block_ref(r[3])
+        rec = {'source_id': 'src', 'channel_id': 'Good', 'display_name': 'Good', 'confidence': 950}
+        added, count = self.fix.apply(self.store, [dict(rec, refs=[r[0], r[1], r[3], r[4]]),
+                                                   dict(rec, channel_id='manual', refs=[r[5]])])
+        self.assertEqual(count, 2)
+        self.assertEqual(sorted(self.refs('good')), sorted([r[1], r[4]]))
+        self.assertEqual(self.refs('manual'), [r[0]])
+        self.assertEqual(self.refs('dead'), [r[2]])
+        self.fix._write(self.paths[1], {'added': added})
+        self.fix._write(self.paths[0], {'fixed_total': 2, 'signature': 'x'})
+        self.assertEqual(self.fix.undo(self.store, *self.paths), 2)
+        self.assertEqual(self.refs('good'), [])
+        self.assertEqual(self.refs('manual'), [r[0]])
+        self.assertFalse(self.fix.enabled(self.paths[2]))
+        self.assertTrue(self.fix.set_enabled(True, self.paths[2]))
+
+    def test_second_run_changes_nothing(self):
+        ref = '4097:0:1:7:0:0:0:0:0:0:http%3a//example.invalid/7:MBC 1'
+        rec = {'source_id': 'src', 'channel_id': 'Mbc1', 'display_name': 'MBC1', 'confidence': 950, 'refs': [ref]}
+        self.assertEqual(self.fix.apply(self.store, [rec])[1], 1)
+        self.assertEqual(self.fix.apply(self.store, [rec]), ({}, 0))
+        import EPGManager.core.simple_mapping_engine as sme
+        engine = sme.MappingEngine()
+        engine.store = self.store
+        engine._auto_allowed_source_ids = lambda: {'src'}
+        self.assertEqual(engine.owner({'ref': ref})['channel_id'], 'mbc1')
+        engine._saved_auto = None
+        engine._auto_allowed_source_ids = lambda: set()
+        self.assertIsNone(engine.owner({'ref': ref}))
+
+    def test_analyse(self):
+        row, store = self.ROW, self.store
+
+        class Engine(object):
+            groups = [{'kind': 'bouquet', 'key': 'a', 'label': 'AR | MBC'}, {'kind': 'bouquet', 'key': 'b', 'label': 'DE | TV'}]
+            data = {'a': [('MBC 1', 1), ('MBC 1', 2), ('MBC 1', 1), ('Dead', 3), ('Owned', 4)], 'b': [('Discovery', 5)]}
+
+            def __init__(self):
+                self.store = store
+
+            def services(self, g):
+                return [{'name': n, 'ref': '1:0:19:%X:1:1:1:0:0:0:' % i} for n, i in self.data[g['key']]]
+
+            def is_blocked(self, ref):
+                return False
+
+            def owner(self, s):
+                return {'Dead': {'source_id': 's', 'channel_id': 'dead'}, 'Owned': {'source_id': 's', 'channel_id': 'x'}}.get(s['name'])
+
+            def _guide_strength(self, sid, cid):
+                return (3, 0, True) if cid == 'dead' else (0, 100, True)
+
+            def matches(self, s, limit=8):
+                return [dict(row)]
+        report, records = self.fix.analyse(Engine())
+        self.assertEqual((report['channels'], report['with_guide'], report['dead'], report['fix'], report['none']), (5, 1, 1, 3, 1))
+        self.assertEqual(len(records), 1)
+        self.assertEqual(len(records[0]['refs']), 3)
+
+    def test_live_index(self):
+        index = {'_format': 2, 'rows': [{'source_id': 'on', 'channel_id': 'a'}, {'source_id': 'off', 'channel_id': 'a'},
+                                        {'source_id': 'on', 'channel_id': 'dead'}], 'buckets': {'x': [0, 1, 2], 'y': [1]}}
+        out = self.fix.live_index(index, {'on'}, lambda s, c: (3, 0, True) if c == 'dead' else (0, 90, True))
+        self.assertEqual(out['buckets'], {'x': [0]})
+
+    def test_identity_lookup(self):
+        import EPGManager.core.smartmatch_ai as ai
+        rows = [{'id': 'A', 'aliases': ['Al Jazeera']}, {'id': 'B', 'aliases': ['Al Jazeera Documentary', 'M6']}]
+        ai.identities = lambda: rows
+        self.assertEqual(ai.identify('AL JAZEERA HD')['id'], 'A')
+        self.assertEqual(ai.identify('Al Jazeera Documentary')['id'], 'B')
+        self.assertEqual(ai.identify('X Al Jazeera')['id'], 'A')
+        self.assertIsNone(ai.identify('M6 Boutique'))
+        self.assertIsNone(ai.identify(''))
+
+
+class Sport24Retired(unittest.TestCase):
+    def setUp(self):
+        _load()
+        import json
+        import EPGManager.core.mapping_store as mapping_store
+        self.json, self.ms = json, mapping_store
+        self.path = os.path.join(tempfile.mkdtemp(), 'map.json')
+
+    def store(self, mappings):
+        with open(self.path, 'w') as fh:
+            self.json.dump({'version': 3, 'mappings': mappings}, fh)
+        return self.ms.MappingStore(self.path)
+
+    def test_source_is_gone_and_starzplay_is_not_shifted(self):
+        import EPGManager.core.external_sources as es
+        self.assertNotIn('ext_epgscrapers_sport24', [s['id'] for s in es.SOURCES])
+        for targets in self.ms._SPORT24_REPLACED.values():
+            self.assertIn(targets[0], es.BY_ID)
+        star = es.BY_ID['ext_epgscrapers_starzplay']
+        self.assertFalse(star.get('time_shift_minutes'))
+        self.assertNotEqual(star['time_policy_version'], 'rc75-source-time-v1')
+
+    def test_channels_move_to_the_replacement(self):
+        a, b, c = ['1:0:19:%X:1:1:1:0:0:0:' % i for i in (1, 2, 3)]
+        s24, star = 'ext_epgscrapers_sport24::sport24.', 'ext_epgscrapers_starzplay::abudhabisports1.ae@sd'
+        store = self.store({
+            s24 + 'adsports.1': {'refs': [a, b], 'mode': 'manual', 'display_name': 'AD 1'},
+            star: {'refs': [b], 'mode': 'auto-repair', 'display_name': 'AD 1'},
+            s24 + 'dubaisports.2': {'refs': [c], 'mode': 'manual', 'display_name': 'Dubai 2'},
+            s24 + 'adsports.3': {'refs': ['1:0:19:9:1:1:1:0:0:0:'], 'mode': 'auto-repair', 'display_name': 'AD 3'}})
+        rows = store.all()
+        self.assertEqual(sorted(rows[star]['refs']), [a, b])
+        self.assertEqual(rows[star]['mode'], 'manual')
+        self.assertEqual(rows['ext_epgscrapers_dubaiplus::dubaisports2.ae@sd'],
+                         {'refs': [c], 'mode': 'manual', 'display_name': 'Dubai 2'})
+        self.assertFalse([k for k in rows if 'epgscrapers_sport24' in k])
+        self.assertIn(s24 + 'adsports.3', self.json.load(open(self.path))['orphaned_mappings'])
+
+    def test_a_user_of_sport24_gets_the_new_sources(self):
+        import EPGManager.core.source_preferences as sp
+        path = os.path.join(os.path.dirname(self.path), 'prefs.json')
+        with open(path, 'w') as fh:
+            self.json.dump({'version': 14, 'countries': {}, 'pinned_ids': [],
+                            'selected_ids': ['ext_epgscrapers_sport24', 'ext_epgscrapers_osn']}, fh)
+        chosen = sp.SourcePreferences(path).data['selected_ids']
+        self.assertEqual(set(chosen), {'ext_epgscrapers_osn', 'ext_epgscrapers_starzplay',
+                                       'ext_epgscrapers_dubaiplus', 'ext_epgscrapers_stctv'})
+
+
+if __name__ == '__main__':
+    unittest.main()
