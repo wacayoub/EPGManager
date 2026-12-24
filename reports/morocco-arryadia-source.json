@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-24T14:47:25.630053+00:00",
+  "checked_utc": "2026-12-24T19:58:34.535869+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -49,16 +49,10 @@
   ],
   "smart_hd": {
     "channel": "Arryadia_HD",
-    "mode": "learned_from_official_dated_rows",
-    "template_count": 8,
-    "model_observed_dates": [
-      "2026-09-21",
-      "2026-09-22",
-      "2026-09-23",
-      "2026-09-24",
-      "2026-09-25",
-      "2026-09-26"
-    ],
+    "mode": "usual_day_from_official_dated_grids",
+    "observed_days": 42,
+    "observed_from": "2026-01-07",
+    "observed_to": "2026-09-26",
     "fixture_provider": {
       "provider": "LiveScore",
       "requests": [
@@ -149,6 +143,20 @@
         "duration_minutes_estimated": 120
       },
       {
+        "fixture_id": "ls:1928934",
+        "title": "Widad Temara vs Ittihad Tanger - Botola Pro",
+        "kickoff_utc": "2026-12-27T18:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1928930",
+        "title": "Wydad vs Hassania Agadir - Botola Pro",
+        "kickoff_utc": "2026-12-27T18:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
         "fixture_id": "ls:1928931",
         "title": "Difaâ El Jadida vs RS Berkane - Botola Pro",
         "kickoff_utc": "2026-12-27T20:00:00+00:00",
@@ -168,15 +176,24 @@
         "kickoff_utc": "2026-12-30T18:00:00+00:00",
         "broadcast_channel_confirmed": false,
         "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1928946",
+        "title": "Difaâ El Jadida vs MAS Fès - Botola Pro",
+        "kickoff_utc": "2026-12-30T20:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1928939",
+        "title": "RS Berkane vs FUS Rabat - Botola Pro",
+        "kickoff_utc": "2026-12-30T20:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
       }
     ],
-    "simultaneous_matches_not_assigned": [
-      "ls:1928930",
-      "ls:1928934",
-      "ls:1928939",
-      "ls:1928946"
-    ],
-    "smart_recurring_programmes": 49,
+    "overlapping_matches_not_assigned": [],
+    "smart_recurring_programmes": 118,
     "official_broadcast_claim": false
   },
   "status": "ESTIMATED_SCHEDULE_WITHOUT_CURRENT_OFFICIAL_GRID",
@@ -188,11 +205,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 58,
+  "smart_estimated_events": 129,
   "requested_window_hours": 168,
-  "output_events": 396,
+  "output_events": 467,
   "channel_counts": {
-    "Arryadia_HD": 58,
+    "Arryadia_HD": 129,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
