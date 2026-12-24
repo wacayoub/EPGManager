@@ -1,10 +1,10 @@
 {
   "label": "mena",
-  "channels": 512,
-  "programmes": 79114,
-  "generated_utc": "2026-12-24T13:07:33.808419+00:00",
-  "sha256": "bae03c551332eda16827f306df4fcf33e49475bcfd8ee62ed26db6420a49d3c6",
-  "size_bytes": 2688816,
+  "channels": 510,
+  "programmes": 79037,
+  "generated_utc": "2026-12-24T14:03:29.379179+00:00",
+  "sha256": "f7e3493cad40e54eb3bdf609017d086ac2df4119f9868868afccf68ab945e95b",
+  "size_bytes": 2740482,
   "generator": "EPGManager canonical MENA merged feed",
   "source_snapshot": {
     "morocco": "7d4fbdb0e9bcebb818222aa32d4f660db447c95200e061a83198803d3230b2b3",
@@ -12,14 +12,13 @@
     "tabie": "e26593f8070e60dfa8e087bea14f87ca4e10cf189880d17f595acbb74a85b98c",
     "tunisiatv": "5878cbdf576d4d4378ff30ddae1453b45f98aa3afd5c83baf5e501513c44963e",
     "aljazeera": "3cbd05770eca032c4695783088f6e15bdb4b4056a6346def464e59b31c6312ba",
-    "dubaiplus": "32a0a0e671a46f1e93932242dcb63e1e3b359884bdcd3275ac79ab4c0605668f",
+    "dubaiplus": "d926e184be3966c02006dc49a2d79cbd75d8035a0dffd1811dddeefac6daf475",
     "shahid": "8e3e080010e1e808a81ab65ed7eabd43deebac55edb14d5196f52213ba1c778b",
-    "rotana": "ac65650d420cbe3c63426aaa9a9b3c00132af1fe7b9c62c8d410d452adb9dfe2",
-    "sport24": "d85c35f2e1ae5f051db1c62e8f9b3b4e54f2fbacdde233cf122d8660614c59b3",
+    "rotana": "71a366cdb3ee67eea2ca686f0a5e12bbc315d683b8f21628439f749e8ba92c11",
     "osn": "b17933f73bc2060f4d729ceee97ccd6986329bd86b708231dbe40a47670673a7",
-    "bein": "8acc97df8e885369cd06089b93fe2908c0589190067de81702af951932336921",
+    "bein": "585208dcde56a83564ba670f15e2a17f31b5ee55eb6e25f8e56c30c33b05088b",
     "elcinema": "47d283c16f7545c26f264ecf0854c9f93e23258289d35862f982f588766ef199",
-    "starzplay": "e115990f1d5f9392fbc724aac6ee9e534c44f98ff6ff1c3406a10ed9eb34babf",
+    "starzplay": "73e3831c0b7f35f4cb2a1768ff9f78d79dadf3e81f1a1f4306b02bc94f55c8f3",
     "stctv": "a183aab83631fea1813d4aec47dd14491261f902f34bc641302eee94540ef25b"
   },
   "source_snapshot_policy": "SHA256 pinned exact XMLTV bytes, including missing source markers",
@@ -32,7 +31,6 @@
     "dubaiplus",
     "shahid",
     "rotana",
-    "sport24",
     "osn",
     "bein",
     "elcinema",
@@ -45,7 +43,7 @@
     "AbdulmajeedAbdullah.sa@SD": "shahid",
     "AbuDhabiSports1.ae@SD": "stctv",
     "AbuDhabiSports2.ae@SD": "stctv",
-    "AbuDhabiTV.ae@SD": "osn",
+    "AbuDhabiTV.ae@SD": "starzplay",
     "AFLAM.ma": "morocco",
     "Aflam.sa@SD": "shahid",
     "AlAoula": "morocco",
@@ -136,11 +134,11 @@
     "beINMENA.beinsportsxtra7": "bein",
     "beINMENA.beinsportsxtra8": "bein",
     "beINMENA.beinsportsxtra9": "bein",
-    "beINMovies1Premiere.qa@SD": "bein",
-    "beINMovies2Action.qa@SD": "bein",
+    "beINMovies1Premiere.qa@SD": "elcinema",
+    "beINMovies2Action.qa@SD": "elcinema",
     "beINMovies3Drama.qa@SD": "bein",
     "beINMovies4Family.qa@SD": "bein",
-    "beINSeries1.qa@SD": "bein",
+    "beINSeries1.qa@SD": "elcinema",
     "beINSeries2.qa@SD": "elcinema",
     "beINSports.qa@MENA": "bein",
     "beINSports1.qa@MENA": "bein",
@@ -187,8 +185,8 @@
     "DubaiRacing1.ae@SD": "dubaiplus",
     "DubaiRacing2.ae@SD": "stctv",
     "DubaiSports1.ae@SD": "dubaiplus",
-    "DubaiSports2.ae@SD": "stctv",
-    "DubaiTV.ae@SD": "osn",
+    "DubaiSports2.ae@SD": "dubaiplus",
+    "DubaiTV.ae@SD": "dubaiplus",
     "DubaiZaman.ae@SD": "dubaiplus",
     "EchoroukTV.dz@SD": "elcinema",
     "elcinema.1135": "elcinema",
@@ -224,7 +222,7 @@
     "KTV1.kw@SD": "elcinema",
     "Laayoune": "morocco",
     "LanaTV.lb@SD": "elcinema",
-    "LBC.sa@SD": "starzplay",
+    "LBC.sa@SD": "rotana",
     "LBCInternational.lb@SD": "elcinema",
     "MajidAlMohandis.sa@SD": "shahid",
     "Maraya.sa@HD": "shahid",
@@ -266,7 +264,7 @@
     "MusicNow.ae@SD": "osn",
     "MyxMiddleEast.ph": "osn",
     "NationalGeographicAbuDhabi.ae@SD": "starzplay",
-    "NationalGeographicMiddleEast.uk@SD": "bein",
+    "NationalGeographicMiddleEast.uk@SD": "elcinema",
     "NationalGeographicWildMiddleEast.uk@SD": "bein",
     "NessmaElJadida.tn@SD": "elcinema",
     "NickelodeonArabia.ae@SD": "osn",
@@ -322,13 +320,13 @@
     "RabehSaqer.sa@HD": "shahid",
     "RashidAlMajed.sa@SD": "shahid",
     "RFMTV.fr@SD": "osn",
-    "RotanaCinemaEgypt.eg@SD": "starzplay",
-    "RotanaCinemaKSA.sa@SD": "starzplay",
-    "RotanaClassic.sa@SD": "starzplay",
+    "RotanaCinemaEgypt.eg@SD": "rotana",
+    "RotanaCinemaKSA.sa@SD": "rotana",
+    "RotanaClassic.sa@SD": "rotana",
     "RotanaClip.sa@SD": "rotana",
-    "RotanaComedy.sa@SD": "starzplay",
-    "RotanaDrama.sa@SD": "starzplay",
-    "RotanaKhalijia.sa@SD": "starzplay",
+    "RotanaComedy.sa@SD": "rotana",
+    "RotanaDrama.sa@SD": "rotana",
+    "RotanaKhalijia.sa@SD": "rotana",
     "RoyaTV.jo@SD": "osn",
     "RT.ru@SD": "osn",
     "RTArabic.ru@SD": "osn",
@@ -353,8 +351,6 @@
     "SharjahTV.ae@SD": "starzplay",
     "SkyNewsArabia.ae@SD": "osn",
     "SpacetoonArabic.ae@SD": "starzplay",
-    "sport24.adsports.3": "sport24",
-    "sport24.adsports.4": "sport24",
     "sport24.thmanyah.1": "stctv",
     "sport24.thmanyah.2": "stctv",
     "sport24.thmanyah.3": "stctv",
@@ -569,8 +565,17 @@
     "AlJazeera.qa@English": [
       "aljazeera"
     ],
-    "DubaiSports2.ae@SD": [
-      "dubaiplus"
+    "beINMovies1Premiere.qa@SD": [
+      "bein"
+    ],
+    "beINMovies2Action.qa@SD": [
+      "bein"
+    ],
+    "beINSeries1.qa@SD": [
+      "bein"
+    ],
+    "DubaiTV.ae@SD": [
+      "osn"
     ],
     "FoodNetworkEMEA.us@SD": [
       "stctv"
@@ -611,11 +616,11 @@
     "MBCPlusDrama.sa@SD": [
       "stctv"
     ],
-    "NationalGeographicMiddleEast.uk@SD": [
-      "elcinema"
-    ],
     "SamaDubai.ae@SD": [
       "dubaiplus"
+    ],
+    "starzplay.559865896371": [
+      "starzplay"
     ]
   },
   "routing_policy": "canonical channel -> healthy MAIN -> B1/B2; language/title/description quality gates; backup may extend only after selected source horizon"
