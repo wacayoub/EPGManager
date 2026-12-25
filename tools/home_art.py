@@ -12,8 +12,10 @@ from PIL import Image, ImageDraw
 
 X = 4                                   # supersampling
 INK, WHITE, ACCENT, DARK = (11, 13, 18), (255, 255, 255), (255, 177, 153), (20, 23, 29)
-RING, STEPS = 196, 30                   # size of the ring, number of positions
-TILE = (416, 170)
+RING, STEPS = 150, 30                   # size of the ring, number of positions
+CARD = (416, 420)
+TINTS = ((255, 138, 101), (108, 140, 255), (53, 201, 165), (192, 132, 252))
+SOFT = ((255, 217, 204), (195, 207, 255), (169, 240, 222), (230, 204, 255))
 
 
 def smooth(t):
@@ -22,15 +24,15 @@ def smooth(t):
 
 
 def scrim():
-    """The shade under the texts of the home screen; the top right corner
-    stays clear: the channel is there."""
+    """The shade under the texts of the home screen; the channel stays
+    visible between the cards."""
     y, x = np.mgrid[0:1080, 0:1920].astype("float32")
-    left = 0.84 * (1 - smooth((x - 560) / 900.0))
-    low = 0.82 * smooth((y - 330) / 260.0)
-    alpha = 1 - (1 - left) * (1 - low) * (1 - 0.30)
+    sides = 0.80 * (1 - smooth((x - 700) / 700.0)) + 0.80 * smooth((x - 1080) / 300.0)
+    low = 0.80 * smooth((y - 620) / 300.0)
+    alpha = 1 - (1 - np.minimum(sides, 0.8)) * (1 - low) * (1 - 0.34)
     out = np.zeros((1080, 1920, 4), "uint8")
     out[..., :3] = INK
-    out[..., 3] = np.clip(np.minimum(alpha, 0.86) * 255 + 0.5, 0, 255)
+    out[..., 3] = np.clip(np.minimum(alpha, 0.88) * 255 + 0.5, 0, 255)
     return Image.fromarray(out, "RGBA")
 
 
@@ -55,39 +57,84 @@ def shape(w, h, r, fill, line=None, width=0, plate=None):
     return im.resize((w, h), Image.LANCZOS)
 
 
-def icon(number, color):
-    s = 336
-    sheet = Image.new("L", (s, s), 0)
-    draw = ImageDraw.Draw(sheet)
-    if number == 1:                     # a turning arrow
-        c, r, wide = s / 2.0, 118, 34
-        draw.arc((c - r - wide / 2, c - r - wide / 2, c + r + wide / 2, c + r + wide / 2), 0, 285, fill=255, width=wide)
-        t = math.radians(285)
-        px, py, tx, ty = c + r * math.cos(t), c + r * math.sin(t), -math.sin(t), math.cos(t)
-        draw.polygon([(px + tx * 78, py + ty * 78), (px + ty * 58, py - tx * 58), (px - ty * 58, py + tx * 58)], fill=255)
-    elif number == 2:                   # a list
-        for k in range(3):
-            y = 66 + k * 84
-            draw.ellipse((26, y, 70, y + 44), fill=255)
-            draw.rounded_rectangle((104, y + 4, 310, y + 40), 18, fill=255)
-    elif number == 4:                   # waves of a transmitter
-        draw.ellipse((138, 228, 198, 288), fill=255)
-        for r in (110, 190):
-            draw.arc((168 - r, 258 - r, 168 + r, 258 + r), 222, 318, fill=255, width=34)
-    elif number == 5:                   # sliders
-        for k, x in enumerate((222, 112, 190)):
-            y = 84 + k * 84
-            draw.rounded_rectangle((26, y - 9, 310, y + 9), 9, fill=255)
-            draw.ellipse((x - 32, y - 32, x + 32, y + 32), fill=255)
-    sheet = sheet.resize((60, 60), Image.LANCZOS)
-    out = Image.new("RGBA", sheet.size, color + (0,))
-    out.putalpha(sheet)
-    return out
+def drawing(number, one, two, size):
+    """The drawing of a button in two tones, on a grid of 64."""
+    k = size * X / 64.0
+    im = Image.new("RGBA", (size * X, size * X), one + (0,))
+    draw = ImageDraw.Draw(im)
+    dot = lambda x, y, r, c: draw.ellipse(((x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k), fill=c + (255,))
+
+    def line(points, c, wide=3.6):
+        if len(points) <= 5:
+            draw.line([(x * k, y * k) for x, y in points], fill=c + (255,), width=int(wide * k + 0.5))
+        for x, y in points:
+            dot(x, y, wide / 2 - 0.04, c)
+    circle = lambda x, y, r, a, b: [(x + r * math.cos(math.radians(t)), y + r * math.sin(math.radians(t)))
+                                    for t in np.linspace(a, b, 500)]
+    if number == 0:                     # update: a turning arrow that brings the guide
+        line(circle(32, 32, 22, -16, -344), one)
+        line([(55, 13), (55, 26), (42, 26)], one)
+        line([(32, 21), (32, 41)], two)
+        line([(23.5, 33), (32, 41.5), (40.5, 33)], two)
+    elif number == 1:                   # my channels: a television
+        line([(23, 6), (32, 15), (41, 6)], two)
+        draw.rounded_rectangle((6 * k, 15 * k, 58 * k, 53 * k), 9 * k, outline=one + (255,), width=int(3.6 * k))
+        draw.polygon([(x * k, y * k) for x, y in ((27, 25.5), (41, 34), (27, 42.5))], fill=two + (255,))
+        line([(27, 25.5), (41, 34), (27, 42.5), (27, 25.5)], two, 3)
+        line([(22, 59), (42, 59)], one)
+    elif number == 2:                   # guide sources: a dish
+        dish = circle(32.8, 32.2, 25, 204, 66)
+        draw.polygon([(x * k, y * k) for x, y in dish], fill=two + (255,))
+        line(dish, two, 2.4)
+        line([dish[0], dish[-1]], two, 2.4)
+        line([(28, 37), (39, 26)], one)
+        dot(40, 25, 4.2, one)
+        line(circle(40, 25, 11, -90, 0), one)
+        line(circle(40, 25, 20, -90, 0), one)
+    else:                               # settings: sliders
+        for y, x in ((15, 40), (32, 21), (49, 45)):
+            line([(8, y), (x - 9.5, y)], one)
+            line([(x + 9.5, y), (56, y)], one)
+            dot(x, y, 6.2, two)
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def card(number):
+    """A tinted glass card with its drawing."""
+    w, h = CARD
+    y, x = np.mgrid[0:h, 0:w].astype("float32")
+    t = (1 - smooth((y * 0.94 + x * 0.34) / (h * 0.98)))[..., None]
+    dark, tint = np.array((18, 20, 28), "float32"), np.array(TINTS[number], "float32")
+    mix = 0.52 * t
+    out = np.zeros((h, w, 4), "uint8")
+    out[..., :3] = np.clip(dark * (1 - mix) + tint * mix + 0.5, 0, 255)
+    out[..., 3] = shape(w, h, 30, WHITE + (222,)).getchannel("A")
+    im = Image.fromarray(out, "RGBA")
+    edge = shape(w, h, 30, WHITE + (0,), TINTS[number] + (110,), 2)
+    im.alpha_composite(edge)
+    im.alpha_composite(drawing(number, WHITE, SOFT[number], 168), ((w - 168) // 2, 60))
+    return im
+
+
+def pointer():
+    """Joins the card with the focus to its details below."""
+    im = Image.new("RGBA", (48 * X, 20 * X), DARK + (0,))
+    ImageDraw.Draw(im).polygon([(0, 20 * X), (24 * X, 0), (48 * X, 20 * X)], fill=(30, 33, 42, 236))
+    return im.resize((48, 20), Image.LANCZOS)
+
+
+def alert():
+    im = Image.new("RGBA", (48 * X, 48 * X), (255, 200, 87, 0))
+    draw = ImageDraw.Draw(im)
+    draw.ellipse((0, 0, 48 * X - 1, 48 * X - 1), fill=(255, 200, 87, 255))
+    draw.rounded_rectangle((21 * X, 10 * X, 27 * X, 28 * X), 3 * X, fill=DARK + (255,))
+    draw.ellipse((20.5 * X, 32 * X, 27.5 * X, 39 * X), fill=DARK + (255,))
+    return im.resize((48, 48), Image.LANCZOS)
 
 
 def ring(step):
     """A ring that starts at the top; ``step`` of ``STEPS`` lit."""
-    size, wide, gap = RING * X, 11 * X, 6 * X
+    size, wide, gap = RING * X, 10 * X, 4 * X
     box = (gap, gap, size - gap, size - gap)
     out = Image.new("RGBA", (size, size), WHITE + (0,))
     draw = ImageDraw.Draw(out)
@@ -259,11 +306,12 @@ if __name__ == "__main__":
     glass, full, idle = WHITE + (24,), WHITE + (255,), WHITE + (70,)
     save("scrim", scrim())
     save("band", band())
-    save("tile", shape(TILE[0], TILE[1], 24, WHITE + (30,)))
-    save("tile_on", shape(TILE[0], TILE[1], 24, full))
-    for n in (1, 2, 4, 5):
-        save("icon%d" % n, icon(n, WHITE))
-        save("icon%d_on" % n, icon(n, DARK))
+    for n in range(4):
+        save("card%d" % n, card(n))
+    save("card_on", shape(CARD[0], CARD[1], 30, WHITE + (30,), full, 5))
+    save("details", shape(1740, 208, 26, (30, 33, 42, 236)))
+    save("pointer", pointer())
+    save("alert", alert())
     for n in range(STEPS + 1):
         save("dial%d" % n, ring(n))
     save("percent", shape(78, 34, 17, DARK + (255,)))
