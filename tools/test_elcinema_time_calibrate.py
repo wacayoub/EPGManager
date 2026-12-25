@@ -129,6 +129,44 @@ class Calibration(unittest.TestCase):
         self.assertEqual(cal.parse_time("20261113050000 +0300"), datetime(2026, 11, 13, 2, 0, tzinfo=timezone.utc))
         self.assertEqual(cal.parse_time("20261113050000"), datetime(2026, 11, 13, 5, 0, tzinfo=timezone.utc))
 
+    def run_of(self, hours, extra=None):
+        names = ["C%d.sa@SD" % i for i in range(len(hours))]
+        elc = {n: grid(TITLES, offset_hours=-h) for n, h in zip(names, hours)}
+        elc.update({"Jordan.jo@SD": grid(["Only here %d" % i for i in range(9)], offset_hours=-5)}, **(extra or {}))
+        return feed(elc), refs({n: grid(TITLES) for n in names})
+
+    def test_shift_of_the_run_reaches_channels_without_reference(self):
+        elc, ref = self.run_of([5] * 7 + [6])
+        report = cal.calibrate(elc, ref, {}, NOW)
+        self.assertEqual((report["run_shift_minutes"], report["run_shift_applied"]), (300, ["jordan.jo@sd"]))
+        self.assertEqual(starts(elc, "Jordan.jo@SD")[0], cal.fmt_time(BASE))
+        self.assertEqual(starts(elc, "C7.sa@SD")[0], cal.fmt_time(BASE))       # its own proof wins
+
+    def test_run_without_agreement_or_with_few_proofs_moves_nothing_more(self):
+        for hours in ([5] * 5, [5, 5, 5, 5, 0, 0, 0, 5], [0] * 8):
+            elc, ref = self.run_of(hours)
+            before = starts(elc, "Jordan.jo@SD")
+            self.assertEqual(cal.calibrate(elc, ref, {}, NOW)["run_shift_applied"], [], hours)
+            self.assertEqual(starts(elc, "Jordan.jo@SD"), before, hours)
+
+    def test_rows_of_another_source_are_not_moved_and_prove_nothing(self):
+        report = {"generated_utc": NOW.isoformat(), "applied": {"KTV1.kw@SD": {}}}
+        filled = cal.filled_ids(report, NOW)
+        self.assertEqual(filled, {"ktv1.kw@sd"})
+        self.assertEqual(cal.filled_ids(report, NOW + timedelta(hours=9)), set())
+        elc, ref = self.run_of([5] * 8, {"KTV1.kw@SD": grid(TITLES)})
+        before = starts(elc, "KTV1.kw@SD")
+        cal.calibrate(elc, ref, {}, NOW, filled)
+        self.assertEqual(starts(elc, "KTV1.kw@SD"), before)
+
+    def test_a_copy_of_elcinema_is_no_proof(self):
+        copies = cal.copies_of_elcinema({"about": "x", "ref": {"C0.sa@SD": ["elcinema", "C0.sa@SD"], "Z": ["stctv", "Z"]}})
+        self.assertEqual(copies, {("ref", "c0.sa@sd")})
+        elc, ref = self.run_of([0] + [5] * 7)
+        report = cal.calibrate(elc, ref, {}, NOW, (), copies)
+        self.assertNotIn("c0.sa@sd", report["unchanged_with_reference"])
+        self.assertIn("c0.sa@sd", report["run_shift_applied"])
+
 
 if __name__ == "__main__":
     unittest.main()

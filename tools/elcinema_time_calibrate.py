@@ -21,7 +21,14 @@ difference is measured:
   review, but only shifts proven in the same run are applied: the same
   channel came 5 h early in one run and on time in another (MBC Drama,
   13 Nov 2026 12:21 vs 23:46 UTC), so an old shift could break a correct row;
-- channels without any evidence are left exactly as they are.
+- the site writes its hours for the place of the visitor, so one run is wrong by
+  the same number of hours everywhere (5 h on a US runner, 0 h on 12 Dec 2026).
+  When at least RUN_MIN_CHANNELS channels are proven and RUN_SHARE of them agree,
+  the channels without evidence get that shift too. Before, 74 of 98 channels
+  stayed 5 h early (25 Dec 2026: Friday prayer of Jordan TV at 07:15 in Amman);
+- without that agreement, channels without evidence are left as they are;
+- rows that another source gave to an ElCinema ID, and references that are
+  themselves copies of ElCinema, prove nothing and are never moved or used.
 
 Only programme start/stop attributes change. Nothing is invented or removed.
 """
@@ -43,8 +50,12 @@ import xml.etree.ElementTree as ET
 DEFAULT_REFERENCES = (
     "feeds/rotana.xml.gz", "feeds/bein.xml.gz", "feeds/shahid.xml.gz", "feeds/stctv.xml.gz",
     "feeds/starzplay.xml.gz", "feeds/dubaiplus.xml.gz", "feeds/alkass.xml.gz",
-    "feeds/aljazeera.xml.gz",
+    "feeds/aljazeera.xml.gz", "feeds/morocco.xml.gz",
 )
+# The same channel under another ID in a reference.
+SAME_CHANNEL = {"alaoula.ma@middleeast": ("alaoula",)}
+RUN_MIN_CHANNELS = 6
+RUN_SHARE = 0.8
 MIN_MATCHES = 6
 MIN_SHARE = 0.75
 WEAK_SHARE = 0.5
@@ -177,15 +188,45 @@ def decide(measurements):
     return (best[1], best[0], best[2], best[3])
 
 
-def calibrate(root: ET.Element, references: dict, learned: dict, now: datetime) -> dict:
+def run_shift(proven):
+    """The shift of the whole run: {channel: seconds} -> seconds or None."""
+    if len(proven) < RUN_MIN_CHANNELS:
+        return None
+    shift, count = collections.Counter(proven.values()).most_common(1)[0]
+    return shift if count >= RUN_SHARE * len(proven) else None
+
+
+def filled_ids(report: dict, now: datetime, max_age=6 * 3600) -> set:
+    """IDs whose rows came from another source in this run (zero-EPG fallback)."""
+    try:
+        made = datetime.fromisoformat(str(report["generated_utc"]).replace("Z", "+00:00"))
+        if abs((now - made).total_seconds()) > max_age:
+            return set()
+        return {str(cid).lower() for cid in report.get("applied") or {}}
+    except (KeyError, TypeError, ValueError):
+        return set()
+
+
+def copies_of_elcinema(donors: dict) -> set:
+    """{(reference, channel id)} filled from our own ElCinema feed."""
+    return {(ref, str(cid).lower()) for ref, pairs in donors.items() if isinstance(pairs, dict)
+            for cid, donor in pairs.items() if isinstance(donor, list) and donor and donor[0] == "elcinema"}
+
+
+def calibrate(root: ET.Element, references: dict, learned: dict, now: datetime, filled=(), copies=()) -> dict:
     elc = index_programmes(root)
     report = {"generated_utc": now.isoformat(), "calibrated": {}, "learned_applied": {},
-              "conflicts": {}, "unchanged_with_reference": [], "no_reference": 0}
-    shifts = {}
+              "conflicts": {}, "unchanged_with_reference": [], "no_reference": 0,
+              "run_shift_minutes": None, "run_shift_applied": [], "from_other_source": sorted(filled)}
+    shifts, proven, unproven = {}, {}, []
     for cid, rows in sorted(elc.items()):
+        if cid in filled:
+            continue
         measurements = []
         for ref_name, ref_index in references.items():
-            ref_rows = ref_index.get(cid)
+            ref_rows = [] if (ref_name, cid) in copies else ref_index.get(cid)
+            for other in SAME_CHANNEL.get(cid, ()):
+                ref_rows = ref_rows or ref_index.get(other)
             if ref_rows:
                 verdict = evaluate(rows, ref_rows)
                 if verdict:
@@ -196,6 +237,7 @@ def calibrate(root: ET.Element, references: dict, learned: dict, now: datetime) 
             continue
         if verdict:
             shift, ref_name, agreeing, total = verdict
+            proven[cid] = shift
             learned[cid] = {"shift_minutes": shift // 60, "reference": ref_name,
                             "matches": "%d/%d" % (agreeing, total), "verified_utc": now.isoformat()}
             if shift:
@@ -204,9 +246,17 @@ def calibrate(root: ET.Element, references: dict, learned: dict, now: datetime) 
             else:
                 report["unchanged_with_reference"].append(cid)
             continue
-        # No proof in this run: leave the rows exactly as ElCinema sent them.
-        # A remembered shift is not reused (offsets change between runs).
+        # No proof for this channel. A remembered shift is not reused: the
+        # offset changes between runs. The run itself decides below.
         report["no_reference"] += 1
+        unproven.append(cid)
+
+    common = run_shift(proven)
+    if common is not None:
+        report["run_shift_minutes"] = common // 60
+        if common:
+            shifts.update((cid, common) for cid in unproven)
+            report["run_shift_applied"] = unproven
 
     moved = 0
     for prog in root.iter("programme"):
@@ -230,7 +280,16 @@ def main() -> int:
     ap.add_argument("--reference", action="append", default=None)
     ap.add_argument("--learned", default="config/elcinema-time-offsets.json")
     ap.add_argument("--report", default="reports/elcinema-time-calibration.json")
+    ap.add_argument("--filled", default="reports/elcinema-zero-epg-fallback.json")
+    ap.add_argument("--donors", default="config/empty-id-donors.json")
     args = ap.parse_args()
+    now = datetime.now(timezone.utc)
+
+    def read_json(path):
+        try:
+            return json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
 
     root = read_root(Path(args.input))
     references = {}
@@ -246,7 +305,8 @@ def main() -> int:
         learned = json.loads(learned_path.read_text(encoding="utf-8")) if learned_path.is_file() else {}
     except Exception:
         learned = {}
-    report = calibrate(root, references, learned, datetime.now(timezone.utc))
+    report = calibrate(root, references, learned, now, filled_ids(read_json(args.filled), now),
+                       copies_of_elcinema(read_json(args.donors)))
     report["references"] = sorted(references)
 
     ET.ElementTree(root).write(args.output, encoding="utf-8", xml_declaration=True)
@@ -255,8 +315,8 @@ def main() -> int:
                             encoding="utf-8")
     Path(args.report).parent.mkdir(parents=True, exist_ok=True)
     Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print("ELCINEMA_TIME_CALIBRATION channels_shifted=%d programmes_moved=%d conflicts=%d references=%s" % (
-        report["channels_shifted"], report["programmes_moved"], len(report["conflicts"]),
+    print("ELCINEMA_TIME_CALIBRATION channels_shifted=%d programmes_moved=%d conflicts=%d run_shift=%s references=%s" % (
+        report["channels_shifted"], report["programmes_moved"], len(report["conflicts"]), report["run_shift_minutes"],
         ",".join(report["references"])))
     return 0
 
