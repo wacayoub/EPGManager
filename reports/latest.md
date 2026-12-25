@@ -1,6 +1,6 @@
 # EPG Source ID Monitoring
 
-Generated: 2026-12-25T16:07:34.572124+00:00
+Generated: 2026-12-25T19:51:12.331463+00:00
 
 Total monitored IDs: **1193**
 
@@ -18,8 +18,8 @@ Total monitored IDs: **1193**
 | bein.xml.gz | 79 | 9563 | 0 | 0 | 0 | 0 |
 | dubaiplus.xml.gz | 9 | 383 | 0 | 0 | 0 | 0 |
 | elcinema.xml.gz | 103 | 6754 | 0 | 0 | 0 | 7 |
-| mena.xml.gz | 521 | 81642 | 0 | 0 | 38 | 69 |
-| morocco.xml.gz | 16 | 2016 | 0 | 0 | 0 | 0 |
+| mena.xml.gz | 521 | 81432 | 0 | 0 | 10 | 69 |
+| morocco.xml.gz | 16 | 1991 | 0 | 0 | 0 | 0 |
 | osn.xml.gz | 99 | 20365 | 0 | 0 | 0 | 20 |
 | rotana.xml.gz | 9 | 902 | 0 | 0 | 0 | 1 |
 | shahid.xml.gz | 76 | 13234 | 0 | 0 | 0 | 25 |
