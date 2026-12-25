@@ -105,11 +105,11 @@ def ring(step):
 def sign(kind):
     """The state of a channel: a coloured disc with its own drawing."""
     s = 28 * 8
-    color = {"ok": (111, 220, 160), "check": (255, 200, 87), "none": (255, 143, 143), "off": (176, 181, 191)}[kind]
+    color = {"ok": (111, 220, 160), "check": (255, 200, 87), "none": (255, 82, 82), "off": (176, 181, 191)}[kind]
     im = Image.new("RGBA", (s, s), color + (0,))
     draw = ImageDraw.Draw(im)
     draw.ellipse((0, 0, s - 1, s - 1), fill=color + (255,))
-    ink = DARK + (255,)
+    ink = (WHITE if kind == "none" else DARK) + (255,)
     if kind == "ok":
         draw.line((60, 116, 98, 156, 166, 76), fill=ink, width=28, joint="curve")
     elif kind == "check":
