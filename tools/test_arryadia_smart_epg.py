@@ -69,6 +69,11 @@ class SmartEPG(unittest.TestCase):
         rows,_=generate([],[],NOW,hours=96,fixture_rows=[],observed=seen)
         self.assertFalse(any(e.title==REPLAY for e in rows))
 
+    def test_an_afternoon_match_is_also_repeated_at_night(self):
+        kick=(NOW+timedelta(days=1)).replace(hour=16)
+        rows,_=generate([],[],NOW,hours=96,fixture_rows=[match(start=kick)],observed=load_history(ROOT/'data/arryadia-grid-history.json'))
+        self.assertTrue(any(e.title==REPLAY and e.start.hour in (22,0) for e in rows))
+
     def test_titles_stay_short_and_no_match_is_promised_in_the_evening(self):
         for e in saved_week():
             self.assertLessEqual(e.title.count(' أو '),1);self.assertNotIn('،',e.title)

@@ -10,8 +10,9 @@ from xml.etree import ElementTree as ET
 from unittest.mock import patch
 
 from tools import morocco_epg as m
-from tools.morocco_auto_epg import generate, is_auto_fallback, SERVICES
-from tools.programme_authenticity import AUTO_SOURCE, automatic_fallback_schedule, estimated_schedule
+from tools.morocco_auto_epg import generate, is_auto_fallback, SERVICES, MAYBE, DESCRIPTION
+from tools.arryadia_hourly_grand_format import generate_hourly
+from tools.programme_authenticity import AUTO_SOURCE, BOTOLA_SOURCE, automatic_fallback_schedule, estimated_schedule
 from tools.audit_source_quality import analyze
 from tools.morocco_seven_day_coverage import coverage
 from tools.test_mena_readiness_audit import fixture, check
@@ -70,6 +71,28 @@ class MoroccoAutoEPG(unittest.TestCase):
         rows, _ = generate([sat], now, hours=2)
         self.assertTrue(any(e.channel == 'Arryadia_TNT' for e in rows))
         self.assertFalse(any('Satellite match' in e.title for e in rows))
+
+    def test_sister_channels_point_to_the_matches_of_the_main_one(self):
+        now = datetime(2026, 12, 27, 9, tzinfo=m.TZ)
+        def live(hour, title):
+            start = now.replace(hour=hour)
+            return m.Event('Arryadia_HD', start, title, '', start+timedelta(hours=2), 'fr', 'ar', BOTOLA_SOURCE)
+        real = [live(16, 'Live: Amal Tiznit vs Raja - Botola Pro'), live(18, 'Live: Botola Pro - A vs B / C vs D')]
+        rows, _ = generate(real, now, hours=48)
+        self.assertTrue(all(is_auto_fallback(e) for e in rows))
+        hd1 = [e for e in rows if e.channel == 'Arryadia_HD1']
+        self.assertTrue(all(a.stop == b.start for a, b in zip(hd1, hd1[1:])))
+        self.assertIn('16:00 Amal Tiznit vs Raja، 18:00 A vs B / C vs D', hd1[0].desc)
+        shared = [e for e in rows if e.title.startswith(MAYBE)]
+        self.assertEqual([(e.channel, e.start.hour, e.title) for e in shared], [('Arryadia_HD1', 18, MAYBE+'A vs B / C vs D')])
+        self.assertEqual(hd1[-1].desc, DESCRIPTION)      # no match left to announce
+        self.assertTrue(all(e.desc == DESCRIPTION for e in rows if e.channel in ('AFLAM.ma', 'Arryadia_HD')))
+        loop = generate_hourly(1, now, real)
+        self.assertEqual({e.title for e in loop}, {'Grand Format'})
+        self.assertTrue(any('16:00 Amal Tiznit vs Raja' in e.desc for e in loop))
+        official = m.Event('Arryadia_HD1', now.replace(hour=18), 'Official', '', now.replace(hour=20), source='arryadia-snrt')
+        rows, _ = generate(real+[official], now, hours=48)
+        self.assertFalse(any(e.title.startswith(MAYBE) for e in rows))
 
     def test_disabled_scope_or_missing_labels_are_rejected_by_writer(self):
         rows, _ = generate([], datetime.now(m.TZ), hours=1)

@@ -15,8 +15,10 @@ from zoneinfo import ZoneInfo
 
 try:
     from tools import morocco_epg as base
+    from tools.morocco_auto_epg import expected_matches, match_note
 except ModuleNotFoundError:
     import morocco_epg as base
+    from morocco_auto_epg import expected_matches, match_note
 
 TZ = ZoneInfo("Africa/Casablanca")
 IDS = frozenset(("Arryadia_HD2", "Arryadia_HD3"))
@@ -65,6 +67,7 @@ def generate_hourly(days=7, now=None, verified=(), horizon_hours=None):
         if e.channel in IDS and e.start and e.stop and e.stop > e.start
     )
     result = []
+    matches = expected_matches(verified)
     end=now+timedelta(hours=min(168,max(1,horizon_hours))) if horizon_hours else None
     for offset in range(days+(1 if end else 0)):
         day = now.date() + timedelta(days=offset)
@@ -76,6 +79,6 @@ def generate_hourly(days=7, now=None, verified=(), horizon_hours=None):
                 if any(e.channel == cid and e.start < stop and e.stop > start for e in relevant):
                     continue
                 result.append(base.Event(
-                    cid, start, TITLE, DESCRIPTION, stop, "fr", "ar", SOURCE
+                    cid, start, TITLE, match_note(matches, start, TZ) + DESCRIPTION, stop, "fr", "ar", SOURCE
                 ))
     return result

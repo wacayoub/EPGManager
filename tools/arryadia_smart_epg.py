@@ -68,6 +68,7 @@ SHORT={'botola':'البطولة الاحترافية','botola-2':'البطولة
        'extra-time':'إكسترا تايم','grand-format':'Grand Format','fight-spirit':'Fight Spirit'}
 FOOTBALL=('botola','botola-2','cup')
 EVENING=(18*60,20*60+30)                # kick-off of an evening match
+MATCHES=(15*60+30,EVENING[1])           # the kick-offs that are repeated during the night
 NIGHT_FROM,NIGHT_TO=22*60+20,4*60+40    # the hours when the channel repeats the matches of the evening
 PLAYED_HOURS=36
 BLOCK=100
@@ -126,7 +127,7 @@ class Habits:
         # After an evening match the channel repeats football during the night:
         # the nights with a match and the others are two different habits.
         self.match_evenings={day for kind in FOOTBALL for day,minutes in self.starts[kind].items()
-                             if any(EVENING[0]<=m<=EVENING[1] for m in minutes)}
+                             if any(MATCHES[0]<=m<=MATCHES[1] for m in minutes)}
         self.length={k:min(120,max(20,sorted(v)[len(v)//2])) for k,v in lengths.items()}
 
     def fixed(self,weekday):
@@ -191,7 +192,7 @@ class Habits:
                 among=self.alike(cursor,bool(matches))
                 again=self.replay(cursor,end,among) if matches and not EVENING[0]<=cursor<NIGHT_FROM else 0
                 if again>=MIN_DAYS and again*2>=len(among):
-                    out.append((cursor,end,REPLAY,'غالباً إعادة مباراة من مباريات المساء: %s. بعد أمسيات المباريات عرضت القناة كرة القدم في هذا الوقت %d مرة من أصل %d.'%(
+                    out.append((cursor,end,REPLAY,'غالباً إعادة مباراة من مباريات اليوم: %s. بعد أيام المباريات عرضت القناة كرة القدم في هذا الوقت %d مرة من أصل %d.'%(
                         '، '.join(matches),again,len(among))))
                     cursor=end;continue
                 often=self.often(cursor,end,weekday,among=among) or self.often(cursor,end,weekday)
@@ -272,7 +273,7 @@ def generate(observations,verified,now,hours=48,history_path=None,fixture_rows=N
     played=defaultdict(list)                # the matches of each evening, also those already finished
     for f in sorted(fixture_rows,key=lambda f:f['start']):
         local=f['start'].astimezone(base.TZ)
-        if EVENING[0]<=local.hour*60+local.minute<=EVENING[1]:played[local.date()].append(f['title'].replace(' - Botola Pro',''))
+        if MATCHES[0]<=local.hour*60+local.minute<=MATCHES[1]:played[local.date()].append(f['title'].replace(' - Botola Pro',''))
     day=now.astimezone(base.TZ).date()
     while day<=end.astimezone(base.TZ).date():
         rows=habits.day(day.weekday(),played[day-timedelta(days=1)],played[day])
