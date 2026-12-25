@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 X = 4                                   # supersampling
 INK, WHITE, ACCENT, DARK = (11, 13, 18), (255, 255, 255), (255, 177, 153), (20, 23, 29)
 RING, STEPS = 196, 30                   # size of the ring, number of positions
-TILE = (328, 170)
+TILE = (416, 170)
 
 
 def smooth(t):
