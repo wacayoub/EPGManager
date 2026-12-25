@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-24T19:58:34.535869+00:00",
+  "checked_utc": "2026-12-25T14:42:02.673807+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -57,15 +57,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-24",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-25",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261224/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -95,18 +91,15 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261231/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20270101/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
-      "fixture_count": 13
+      "fixture_count": 12
     },
     "botola_matches_added": [
-      {
-        "fixture_id": "ls:1928927",
-        "title": "Raja vs Wydad - Botola Pro",
-        "kickoff_utc": "2026-12-24T18:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
       {
         "fixture_id": "ls:1928928",
         "title": "KACM vs FUS Rabat - Botola Pro",
@@ -205,11 +198,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 129,
+  "smart_estimated_events": 128,
   "requested_window_hours": 168,
-  "output_events": 467,
+  "output_events": 466,
   "channel_counts": {
-    "Arryadia_HD": 129,
+    "Arryadia_HD": 128,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
