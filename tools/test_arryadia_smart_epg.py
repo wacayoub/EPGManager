@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess,sys,tempfile,types,unittest
 from unittest.mock import Mock,patch
 from tools import morocco_epg as m
-from tools.arryadia_smart_epg import generate,remember,load_history,family,SMART_NOTE,BOTOLA_NOTE
+from tools.arryadia_smart_epg import generate,remember,load_history,family,SMART_NOTE,BOTOLA_NOTE,REPLAY
 from tools.programme_authenticity import SMART_SOURCE,BOTOLA_SOURCE,smart_estimated_schedule
 from tools.test_mena_readiness_audit import fixture,check
 from tools.test_mena_source_snapshot import rebuild
@@ -52,6 +52,28 @@ class SmartEPG(unittest.TestCase):
         news=[e for e in rows if e.title=='موجز الرياضية']
         self.assertEqual({e.start.hour for e in news},{4,13,22})
         self.assertEqual({e.start.weekday() for e in rows if e.title=='صلاة الجمعة'},{4})
+
+    def test_the_night_after_a_match_repeats_it(self):
+        seen=load_history(ROOT/'data/arryadia-grid-history.json')
+        kick=(NOW+timedelta(days=1)).replace(hour=20)
+        rows,_=generate([],[],NOW,hours=96,fixture_rows=[match(start=kick)],observed=seen)
+        again=[e for e in rows if e.title==REPLAY]
+        self.assertTrue(again)
+        for e in again:
+            self.assertIn('FAR Rabat vs Raja',e.desc);self.assertEqual(e.source,SMART_SOURCE)
+            self.assertTrue(kick<e.start<kick+timedelta(hours=9))
+        # The match is over and a new guide is made during the night.
+        rows,_=generate([],[],kick+timedelta(hours=5),fixture_rows=[match(start=kick)],observed=seen)
+        self.assertTrue(any(e.title==REPLAY for e in rows))
+        self.assertFalse(any(e.title.startswith('Live') for e in rows))
+        rows,_=generate([],[],NOW,hours=96,fixture_rows=[],observed=seen)
+        self.assertFalse(any(e.title==REPLAY for e in rows))
+
+    def test_titles_stay_short_and_no_match_is_promised_in_the_evening(self):
+        for e in saved_week():
+            self.assertLessEqual(e.title.count(' أو '),1);self.assertNotIn('،',e.title)
+            self.assertGreaterEqual(e.stop-e.start,timedelta(minutes=20))
+            if 18*60<=e.start.hour*60+e.start.minute<22*60:self.assertNotIn('البطولة الاحترافية',e.title)
 
     def test_one_off_events_are_not_a_habit(self):
         for title in ('Emission.. Studio Mondial','Emission..CAN Ce soir','كرة القدم.. ألعاب البحر الأبيض المتوسط "تارانتو 2026"'):
@@ -108,6 +130,9 @@ class SmartEPG(unittest.TestCase):
         with patch.object(m,'datetime',wraps=datetime) as time:
             time.now.return_value=NOW
             rows=m._livescore_botola_fixtures(client,48)
+            for stage in stages:stage['Events'][0]['Esd']='20261102200000'
+            self.assertEqual(m._livescore_botola_fixtures(client,48),[])
+            self.assertEqual(len(m._livescore_botola_fixtures(client,48,36)),2)     # NS and FT, never the postponed one
         self.assertEqual(len(rows),1)
 
     def test_sofascore_rejects_other_leagues_and_non_active_fixtures(self):

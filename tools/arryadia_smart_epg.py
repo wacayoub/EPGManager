@@ -24,6 +24,7 @@ CHANNEL='Arryadia_HD'
 SMART_NOTE='توقع مبني على شبكات برامج SNRT السابقة، وليس جدولاً رسمياً.'
 BOTOLA_NOTE='موعد المباراة منشور، أما القناة الناقلة ووقت النهاية فهما تقدير.'
 LIVE='Live: '
+REPLAY='إعادة: البطولة الاحترافية إنوي'
 KEEP_DAYS=400
 MIN_DAYS=3
 
@@ -65,6 +66,10 @@ SHORT={'botola':'البطولة الاحترافية','botola-2':'البطولة
        'youth-reportage':'روبورتاج','basketball':'كرة السلة','combat':'رياضات قتالية','tennis':'التنس','golf':'الغولف',
        'horses':'الفروسية','documentary':'وثائقي','special':'برنامج خاص','magazine':'مجلة رياضية',
        'extra-time':'إكسترا تايم','grand-format':'Grand Format','fight-spirit':'Fight Spirit'}
+FOOTBALL=('botola','botola-2','cup')
+EVENING=(18*60,20*60+30)                # kick-off of an evening match
+NIGHT_FROM,NIGHT_TO=22*60+20,4*60+40    # the hours when the channel repeats the matches of the evening
+PLAYED_HOURS=36
 BLOCK=100
 STEP=10
 
@@ -118,6 +123,10 @@ class Habits:
             for minute in range(first,first+minutes,STEP):
                 day=start.date()+timedelta(days=minute//1440)
                 self.on_air[(kind,minute%1440//STEP)].add(day)
+        # After an evening match the channel repeats football during the night:
+        # the nights with a match and the others are two different habits.
+        self.match_evenings={day for kind in FOOTBALL for day,minutes in self.starts[kind].items()
+                             if any(EVENING[0]<=m<=EVENING[1] for m in minutes)}
         self.length={k:min(120,max(20,sorted(v)[len(v)//2])) for k,v in lengths.items()}
 
     def fixed(self,weekday):
@@ -136,21 +145,38 @@ class Habits:
                 minutes=[x for x in minutes if abs(x[0]-minute)>60]
         return sorted(found)
 
-    def often(self,start,stop,weekday,limit=3):
+    def alike(self,start,played):
+        """The observed days to compare with: in the evening and at night, those with
+        or without a match like this one."""
+        if start>=EVENING[0]:return {d for d in self.days if (d in self.match_evenings)==played}
+        if start<NIGHT_TO:
+            return {d for d in self.days if d-timedelta(days=1) in self.days
+                    and (d-timedelta(days=1) in self.match_evenings)==played}
+        return set(self.days)
+
+    def often(self,start,stop,weekday,limit=3,among=None):
         """The kinds seen most often between two minutes; the same weekday counts more."""
         scores=[]
         for kind in SHORT:
+            # Live football of the evening comes from the published fixtures only.
+            if kind in FOOTBALL and EVENING[0]<=start<NIGHT_FROM:continue
             days=set().union(*(self.on_air.get((kind,m%1440//STEP),()) for m in range(start,stop,STEP)))
+            if among is not None:days&=among
             if len(days)>=MIN_DAYS:
                 scores.append((len(days)+sum(d.weekday()==weekday for d in days),len(days),kind))
         return [(kind,seen) for _,seen,kind in sorted(scores,reverse=True)[:limit]]
 
-    def day(self,weekday):
+    def replay(self,start,stop,among):
+        """In how many of these nights was a football match on air?"""
+        return len(among&set().union(*(self.on_air.get((kind,m%1440//STEP),()) for kind in FOOTBALL for m in range(start,stop,STEP))))
+
+    def day(self,weekday,before=(),evening=()):
         """(start, stop, title, description) for one usual day, in minutes.
+        ``before`` and ``evening``: the matches of the evening before and of this evening.
 
         Regular programmes have their own title. The other hours change from day
         to day (one precise title was right one time in ten on the past grids),
-        so they name the three programmes seen most often at that time.
+        so they name the two programmes seen most often at that time.
         """
         rows=[]
         for minute,kind,seen in self.fixed(weekday):
@@ -161,10 +187,19 @@ class Habits:
             while start-cursor>=STEP:
                 parts=max(1,round((start-cursor)/BLOCK))
                 end=start if parts==1 else cursor+(start-cursor)//parts//5*5
-                often=self.often(cursor,end,weekday)
-                title='، '.join(SHORT[k] for k,_ in often)
+                matches=evening if cursor>=EVENING[0] else before if cursor<NIGHT_TO else ()
+                among=self.alike(cursor,bool(matches))
+                again=self.replay(cursor,end,among) if matches and not EVENING[0]<=cursor<NIGHT_FROM else 0
+                if again>=MIN_DAYS and again*2>=len(among):
+                    out.append((cursor,end,REPLAY,'غالباً إعادة مباراة من مباريات المساء: %s. بعد أمسيات المباريات عرضت القناة كرة القدم في هذا الوقت %d مرة من أصل %d.'%(
+                        '، '.join(matches),again,len(among))))
+                    cursor=end;continue
+                often=self.often(cursor,end,weekday,among=among) or self.often(cursor,end,weekday)
+                if out and end-cursor<30 and out[-1][1]==cursor:
+                    out[-1]=(out[-1][0],end,*out[-1][2:]);cursor=end;continue
+                title=' أو '.join(SHORT[k] for k,_ in often[:2])
                 counts='، '.join('%s (%d)'%(SHORT[k],n) for k,n in often)
-                if often:out.append((cursor,end,title,'أكثر ما تعرضه القناة في هذا الوقت، مع عدد الأيام من أصل %d: %s.'%(len(self.days),counts)))
+                if often:out.append((cursor,end,title,'أكثر ما تعرضه القناة في هذا الوقت، مع عدد الأيام من أصل %d: %s.'%(max(len(among),max(n for _,n in often)),counts)))
                 cursor=end
             if kind and stop>start:
                 out.append((start,stop,TITLES[kind],'برنامج معتاد على قناة الرياضية. شوهد في هذا الموعد خلال %d يوماً من أصل %d.'%(
@@ -192,7 +227,7 @@ def fixtures(hours):
     rows=base._sofascore_botola_fixtures(client,hours)
     provider='SofaScore'
     if not rows:
-        rows=base._livescore_botola_fixtures(client,hours);provider='LiveScore'
+        rows=base._livescore_botola_fixtures(client,hours,PLAYED_HOURS);provider='LiveScore'
     return rows,{'provider':provider,'requests':client.attempts,'fixture_count':len(rows)}
 
 
@@ -234,9 +269,13 @@ def generate(observations,verified,now,hours=48,history_path=None,fixture_rows=N
                     'broadcast_channel_confirmed':False,'duration_minutes_estimated':round((stop-start).total_seconds()/60)}
                    for f in group]
     occupied.sort()
-    day=now.astimezone(base.TZ).date();usual={}
+    played=defaultdict(list)                # the matches of each evening, also those already finished
+    for f in sorted(fixture_rows,key=lambda f:f['start']):
+        local=f['start'].astimezone(base.TZ)
+        if EVENING[0]<=local.hour*60+local.minute<=EVENING[1]:played[local.date()].append(f['title'].replace(' - Botola Pro',''))
+    day=now.astimezone(base.TZ).date()
     while day<=end.astimezone(base.TZ).date():
-        rows=usual.setdefault(day.weekday(),habits.day(day.weekday()))
+        rows=habits.day(day.weekday(),played[day-timedelta(days=1)],played[day])
         for first,last,title,desc in rows:
             start=base.morocco_wall_clock(day,clock(first//60,first%60))
             stop=start+timedelta(minutes=last-first)

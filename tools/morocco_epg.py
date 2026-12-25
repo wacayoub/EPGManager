@@ -568,9 +568,9 @@ BOTOLA_FR={
  "fus rabat":"FUS Rabat","fath union sport":"FUS Rabat",
  "hassania agadir":"Hassania Agadir","husa":"Hassania Agadir",
  "ittihad tanger":"Ittihad Tanger","ir tanger":"Ittihad Tanger",
- "kawkab marrakech":"KACM","kacm":"KACM",
+ "kawkab marrakech":"Kawkab Marrakech","kacm":"Kawkab Marrakech",
  "mas fes":"MAS Fès","maghreb fes":"MAS Fès",
- "moghreb tetouan":"MAT Tétouan","mat tetouan":"MAT Tétouan",
+ "moghreb tetouan":"Moghreb Tétouan","mat tetouan":"Moghreb Tétouan",
  "raja casablanca":"Raja","raja ca":"Raja","raja club athletic":"Raja",
  "renaissance zemamra":"Renaissance Zemamra","renaissance club zemamra":"Renaissance Zemamra",
  "renaissance zemamra club":"Renaissance Zemamra","rc zemamra":"Renaissance Zemamra",
@@ -578,7 +578,7 @@ BOTOLA_FR={
  "amal tiznit":"Amal Tiznit",
  "union touarga":"Union Touarga","ut salé":"Union Touarga","ut sale":"Union Touarga",
  "wydad casablanca":"Wydad","wydad ac":"Wydad","wac":"Wydad",
- "wydad temara":"Wydad Témara","ws temara":"Wydad Témara"
+ "wydad temara":"Wydad Témara","widad temara":"Wydad Témara","ws temara":"Wydad Témara"
 }
 
 def _botola_team_fr(name):
@@ -666,13 +666,15 @@ def _livescore_stage_is_botola(stage):
  country=norm(stage.get('Cnm'))
  return country in ('morocco','maroc','') and 'botola' in n
 
-def _livescore_botola_fixtures(http,hours=48):
+def _livescore_botola_fixtures(http,hours=48,played_hours=0):
+ # played_hours: also return the matches that kicked off in these last hours.
  # LiveScore CDN is an unauthenticated fallback when SofaScore blocks GitHub
  # runners. It also exposes in-progress matches, which is essential when the
  # refresh happens after kickoff.
  now=datetime.now(timezone.utc);end=now+timedelta(hours=max(1,hours))
  urls=["https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en"]
- d=now.date()
+ first=now-timedelta(hours=played_hours) if played_hours else None
+ d=(first or now).date()
  while d<=end.date():
   urls.append("https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/%s/0?countryCode=MA&locale=en"%d.strftime("%Y%m%d"))
   d+=timedelta(days=1)
@@ -688,11 +690,12 @@ def _livescore_botola_fixtures(http,hours=48):
    for ev in stage.get("Events",[]) or []:
     try:
      phase=clean(ev.get("Eps")).casefold()
-     if phase in ("ft","aet","ap","wo") or any(x in phase for x in ("postp","cancel","abandon","suspend","finished","full time")):continue
+     if phase=="wo" or any(x in phase for x in ("postp","cancel","abandon","suspend")):continue
+     if not first and (phase in ("ft","aet","ap") or any(x in phase for x in ("finished","full time"))):continue
      start=_livescore_parse_start(ev.get("Esd"))
      if not start:continue
      stop=start+timedelta(hours=2)
-     if stop<=now-timedelta(minutes=10) or start>=end:continue
+     if stop<=(first or now-timedelta(minutes=10)) or start>=end:continue
      t1=(ev.get("T1") or [{}])[0] or {};t2=(ev.get("T2") or [{}])[0] or {}
      home=clean(t1.get("Nm"));away=clean(t2.get("Nm"))
      if not home or not away:continue
