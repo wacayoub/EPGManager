@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-25T18:21:32.854170+00:00",
+  "checked_utc": "2026-12-26T14:06:31.181619+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -57,15 +57,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-25",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-26",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261224/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -99,9 +95,13 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20270101/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20270102/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
-      "fixture_count": 13
+      "fixture_count": 12
     },
     "botola_matches_added": [
       {
