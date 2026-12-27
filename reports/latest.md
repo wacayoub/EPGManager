@@ -1,6 +1,6 @@
 # EPG Source ID Monitoring
 
-Generated: 2026-12-26T15:14:07.020041+00:00
+Generated: 2026-12-27T15:37:40.569060+00:00
 
 Total monitored IDs: **1193**
 
@@ -13,19 +13,19 @@ Total monitored IDs: **1193**
 
 | Feed | IDs | Programmes | Dup IDs | Dup programmes | Invalid times | Zero EPG |
 |---|---:|---:|---:|---:|---:|---:|
-| aljazeera.xml.gz | 5 | 345 | 0 | 0 | 0 | 1 |
-| alkass.xml.gz | 8 | 278 | 0 | 0 | 0 | 0 |
-| bein.xml.gz | 79 | 9483 | 0 | 0 | 0 | 0 |
-| dubaiplus.xml.gz | 9 | 158 | 0 | 0 | 0 | 0 |
-| elcinema.xml.gz | 103 | 6356 | 0 | 0 | 0 | 6 |
-| mena.xml.gz | 521 | 78182 | 0 | 0 | 41 | 72 |
-| morocco.xml.gz | 16 | 2128 | 0 | 0 | 0 | 0 |
-| osn.xml.gz | 99 | 19400 | 0 | 0 | 0 | 20 |
-| rotana.xml.gz | 9 | 796 | 0 | 0 | 0 | 1 |
-| shahid.xml.gz | 76 | 12029 | 0 | 0 | 0 | 26 |
-| starzplay.xml.gz | 114 | 22630 | 0 | 0 | 0 | 4 |
-| stctv.xml.gz | 148 | 22723 | 0 | 0 | 0 | 17 |
-| tabie.xml.gz | 4 | 783 | 0 | 0 | 101 | 0 |
-| tunisiatv.xml.gz | 2 | 45 | 0 | 0 | 0 | 0 |
+| aljazeera.xml.gz | 5 | 665 | 0 | 0 | 0 | 1 |
+| alkass.xml.gz | 8 | 302 | 0 | 0 | 0 | 0 |
+| bein.xml.gz | 79 | 9299 | 0 | 0 | 0 | 0 |
+| dubaiplus.xml.gz | 9 | 534 | 0 | 0 | 0 | 0 |
+| elcinema.xml.gz | 103 | 5638 | 0 | 0 | 0 | 8 |
+| mena.xml.gz | 521 | 76197 | 0 | 0 | 41 | 71 |
+| morocco.xml.gz | 16 | 2117 | 0 | 0 | 0 | 0 |
+| osn.xml.gz | 99 | 19101 | 0 | 0 | 0 | 20 |
+| rotana.xml.gz | 9 | 681 | 0 | 0 | 0 | 1 |
+| shahid.xml.gz | 76 | 10515 | 0 | 0 | 0 | 25 |
+| starzplay.xml.gz | 114 | 22315 | 0 | 0 | 0 | 4 |
+| stctv.xml.gz | 148 | 22321 | 0 | 0 | 0 | 17 |
+| tabie.xml.gz | 4 | 792 | 0 | 0 | 104 | 0 |
+| tunisiatv.xml.gz | 2 | 49 | 0 | 0 | 0 | 0 |
 
 Interactive/filterable page: reports/epg-source-id-monitoring.html

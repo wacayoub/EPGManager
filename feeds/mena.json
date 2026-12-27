@@ -1,25 +1,25 @@
 {
   "label": "mena",
   "channels": 521,
-  "programmes": 78182,
-  "generated_utc": "2026-12-26T15:13:58.012057+00:00",
-  "sha256": "0b965e722a7d9060d54357f77f299f750cb237fb57f85c85c2f959bde9221c35",
-  "size_bytes": 2766461,
+  "programmes": 76197,
+  "generated_utc": "2026-12-27T15:37:32.451325+00:00",
+  "sha256": "486656304251ff33797a32bd3a888c8c672c910d2fed781479936c7993ecc761",
+  "size_bytes": 2670544,
   "generator": "EPGManager canonical MENA merged feed",
   "source_snapshot": {
-    "morocco": "16bf947956f11b321bf6da07b17c7ad633409df347945d905dbbe8b5d5157a4e",
-    "alkass": "c5bdaa7e246ac478b8ea87f716a59211ca63345fe85ec72a6574e3a0ba83c716",
-    "tabie": "0db8d4bfeb65bbab5af7fa06fa720e10254881e0e716f2988e61cd3c3beccc3e",
-    "tunisiatv": "69d18c672e57ea6daaec04950454501d1f504431429bbf50565785f9aa944cc0",
-    "aljazeera": "005f55bcd511c373825d0c91931c4526e27d14d5268bfe7b460b284488053628",
-    "dubaiplus": "12990c1d6c28476c7a9864fdd382862277352d8e46c4f5da1ff19d9602e6a013",
-    "shahid": "aeb9e3d81578ae01bd894d7d27cd2622e01bee232dfe58466d8bdee7321694f7",
-    "rotana": "fe373c992ec42c4a9b64d8cea5be758b7f0e73ba808a9802dbf1ef0f0db2f4e7",
-    "osn": "9ab602b018026f0d59133afcfde62fc0103493fd3e8c7776fbe419e13bd990fc",
-    "bein": "154d376e6a5d45136da0705cce85fd04b47ee388ce700d67b202ff6bd0c625b0",
-    "elcinema": "ae3cf61750947e07f44d9eb566978f7815d524296504ac0756fb3d687658815d",
-    "starzplay": "a7bbd1154e93e401f1db50022b30e587def80469d674db49f8b4a1ae8d434929",
-    "stctv": "bd88e7b01d9facfb7f196916311302ca30a604a74bdf49ef730f60b9095d0dc0"
+    "morocco": "8a237dc83362963d1882da9b150c148e2b1f89601807cb739130b2e3b72a671e",
+    "alkass": "157f494711a69959280f19a028105223779f9414a79044abcabf306bbacd13f7",
+    "tabie": "0320573e6e6d7ac222179019de1de4c367e26d2deb86e084ed16b4081a6013c3",
+    "tunisiatv": "6178f1a06e4fc13eba3d2ba1e6ba028b420e48f49248879da943306656beb082",
+    "aljazeera": "af5f97dbbccafbee5e531e1ae92c082100d365f76ae18c6f95267dff4fc20d56",
+    "dubaiplus": "cd181ad0977f3dd564ef2f0fb0b5ea67b465968db8424fa2eab850cea0ebb4b2",
+    "shahid": "483abee2618cc00332aaacff304a3435c46065e975ac170ecf448e1a691986eb",
+    "rotana": "f1ede32a5bf4978c4e38bbc84adf56c1ee29f1fd85c756d1574c28944e9f3ba3",
+    "osn": "a0c0e1bbdfacd4bc4f3c17f79cf82406d732e12032d83f41578547a222d015ae",
+    "bein": "a8cf471c753935a113425e7b136324333fa3adfcaec27faaebc01439a6916a31",
+    "elcinema": "dede761cb55948e958ddc19642fe5ad324b1e487c55a6719eedd56f09ab641cb",
+    "starzplay": "4f9188294cbac65a519a6f8382ee9efbca8207c95f69b6b17e54e73ce06e3c3c",
+    "stctv": "8d4a362c86ab57384ccb8a28db33e21a561ccd1eb650c3308b3e7e8830bcffd1"
   },
   "source_snapshot_policy": "SHA256 pinned exact XMLTV bytes, including missing source markers",
   "priority": [
@@ -89,7 +89,7 @@
     "AlResalah.sa@SD": "rotana",
     "AlSaeedah.eg@SD": "elcinema",
     "AlSafwa.ae@SD": "osn",
-    "AlSaudiya.sa@SD": "elcinema",
+    "AlSaudiya.sa@SD": "shahid",
     "AlSaudiyaAlaan.sa@SD": "shahid",
     "AlSharqiyaMinKabla.ae@SD": "elcinema",
     "AlSouriyaTV.sy@HD": "shahid",
@@ -107,7 +107,7 @@
     "Arryadia_HD3": "morocco",
     "Arryadia_TNT": "morocco",
     "AsharqDiscovery.sa@SD": "shahid",
-    "AsharqDocumentary.sa@SD": "stctv",
+    "AsharqDocumentary.sa@SD": "shahid",
     "AsharqNews.sa@SD": "shahid",
     "Assadisa": "morocco",
     "BabAlHara.sa@SD": "shahid",
@@ -185,7 +185,7 @@
     "DubaiRacing1.ae@SD": "dubaiplus",
     "DubaiRacing2.ae@SD": "stctv",
     "DubaiSports1.ae@SD": "dubaiplus",
-    "DubaiSports2.ae@SD": "dubaiplus",
+    "DubaiSports2.ae@SD": "stctv",
     "DubaiTV.ae@SD": "dubaiplus",
     "DubaiZaman.ae@SD": "elcinema",
     "EchoroukTV.dz@SD": "elcinema",
@@ -567,43 +567,42 @@
     "AbuDhabiSports2.ae@SD": [
       "starzplay"
     ],
-    "AbuDhabiTV.ae@SD": [
-      "elcinema"
-    ],
     "AlArabiyaBusiness.ae@SD": [
       "starzplay"
     ],
-    "AlArabyTV2.qa@SD": [
-      "elcinema"
-    ],
     "AlHadath.sa@SD": [
-      "osn",
-      "starzplay"
+      "osn"
     ],
-    "AlJazeera.qa@Arabic": [
+    "beINMovies1Premiere.qa@SD": [
       "bein"
     ],
-    "AsharqDocumentary.sa@SD": [
-      "shahid"
+    "beINMovies2Action.qa@SD": [
+      "bein"
+    ],
+    "beINMovies3Drama.qa@SD": [
+      "bein"
+    ],
+    "beINSeries1.qa@SD": [
+      "bein"
     ],
     "CartoonitoMENA.uk@SD": [
       "stctv"
     ],
     "CartoonNetworkArabic.ae@SD": [
-      "elcinema"
+      "stctv"
     ],
     "CNNInternational.us@MENA": [
       "stctv"
     ],
-    "DMC.eg@SD": [
-      "elcinema"
-    ],
     "DubaiSports2.ae@SD": [
-      "stctv"
+      "dubaiplus"
     ],
     "DubaiTV.ae@SD": [
       "osn",
-      "elcinema"
+      "stctv"
+    ],
+    "DubaiZaman.ae@SD": [
+      "dubaiplus"
     ],
     "Fatafeat.ae@SD": [
       "stctv"
@@ -613,57 +612,43 @@
     ],
     "MBC1.ae@SD": [
       "osn",
-      "elcinema"
+      "stctv"
     ],
     "MBC2.ae@SD": [
-      "elcinema"
+      "stctv"
     ],
     "MBC3.ae@SD": [
       "osn",
-      "elcinema"
+      "stctv"
     ],
     "MBC4.ae@SD": [
-      "elcinema"
+      "stctv"
     ],
     "MBC5.ae@SD": [
       "osn"
     ],
-    "MBCAction.ae@SD": [
-      "elcinema"
-    ],
-    "MBCBollywood.ae@SD": [
-      "elcinema"
-    ],
     "MBCDrama.ae@SD": [
       "osn",
-      "elcinema"
+      "stctv"
     ],
     "MBCIraq.iq@SD": [
-      "osn",
-      "elcinema"
+      "osn"
     ],
     "MBCMasr.eg@SD": [
-      "osn",
-      "elcinema"
+      "osn"
     ],
     "MBCMasr2.eg@SD": [
       "osn",
-      "elcinema"
+      "stctv"
     ],
     "MBCMasrDrama.sa@SD": [
       "elcinema"
     ],
     "MBCMax.ae@SD": [
-      "elcinema"
+      "stctv"
     ],
     "MBCPlusDrama.sa@SD": [
-      "elcinema"
-    ],
-    "MTV.lb@SD": [
-      "elcinema"
-    ],
-    "OmanTV.om@SD": [
-      "elcinema"
+      "stctv"
     ],
     "osn.4515": [
       "stctv"
@@ -686,20 +671,17 @@
     "RotanaKhalijia.sa@SD": [
       "starzplay"
     ],
-    "RoyaTV.jo@SD": [
-      "elcinema"
+    "RTArabic.ru@SD": [
+      "stctv"
     ],
-    "SBC.sa@SD": [
-      "elcinema"
-    ],
-    "StarMoviesMiddleEast.ae@SD": [
-      "elcinema"
+    "SamaDubai.ae@SD": [
+      "dubaiplus"
     ],
     "starzplay.559865896371": [
       "starzplay"
     ],
-    "ThikrayatTV.sa@SD": [
-      "elcinema"
+    "ZeeAflam.ae@SD": [
+      "starzplay"
     ]
   },
   "routing_policy": "canonical channel -> healthy MAIN -> B1/B2; language/title/description quality gates; backup may extend only after selected source horizon"
