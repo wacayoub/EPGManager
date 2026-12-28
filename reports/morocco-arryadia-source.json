@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-27T14:28:07.207885+00:00",
+  "checked_utc": "2026-12-28T17:40:52.359103+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -57,15 +57,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-27",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-28",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261226/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -99,39 +95,15 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20270103/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20270104/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
-      "fixture_count": 11
+      "fixture_count": 8
     },
     "botola_matches_added": [
-      {
-        "fixture_id": "ls:1928929",
-        "title": "Amal Tiznit vs Raja - Botola Pro",
-        "kickoff_utc": "2026-12-27T16:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
-      {
-        "fixture_id": "ls:1928934",
-        "title": "Wydad Témara vs Ittihad Tanger - Botola Pro",
-        "kickoff_utc": "2026-12-27T18:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
-      {
-        "fixture_id": "ls:1928930",
-        "title": "Wydad vs Hassania Agadir - Botola Pro",
-        "kickoff_utc": "2026-12-27T18:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
-      {
-        "fixture_id": "ls:1928931",
-        "title": "Difaâ El Jadida vs RS Berkane - Botola Pro",
-        "kickoff_utc": "2026-12-27T20:00:00+00:00",
-        "broadcast_channel_confirmed": false,
-        "duration_minutes_estimated": 120
-      },
       {
         "fixture_id": "ls:1928937",
         "title": "Wydad Témara vs Raja - Botola Pro",
@@ -162,7 +134,7 @@
       }
     ],
     "overlapping_matches_not_assigned": [],
-    "smart_recurring_programmes": 115,
+    "smart_recurring_programmes": 118,
     "official_broadcast_claim": false
   },
   "status": "ESTIMATED_SCHEDULE_WITHOUT_CURRENT_OFFICIAL_GRID",
