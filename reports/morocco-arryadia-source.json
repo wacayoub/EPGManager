@@ -1,6 +1,6 @@
 {
   "source": "arryadia",
-  "checked_utc": "2026-12-29T15:44:13.878900+00:00",
+  "checked_utc": "2026-12-30T15:01:02.468623+00:00",
   "scope": "official grid, exact LKG, user-authorized HD Smart/Botola and HD2/HD3 Grand Format",
   "receiver_release_status": "NO_GO",
   "attempts": [
@@ -57,15 +57,11 @@
       "provider": "LiveScore",
       "requests": [
         {
-          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-29",
+          "url": "https://www.sofascore.com/api/v1/sport/football/scheduled-events/2026-12-30",
           "http_status": 403
         },
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/live/soccer/0?countryCode=MA&locale=en",
-          "http_status": 200
-        },
-        {
-          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20261228/0?countryCode=MA&locale=en",
           "http_status": 200
         },
         {
@@ -99,9 +95,13 @@
         {
           "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20270105/0?countryCode=MA&locale=en",
           "http_status": 200
+        },
+        {
+          "url": "https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/20270106/0?countryCode=MA&locale=en",
+          "http_status": 200
         }
       ],
-      "fixture_count": 4
+      "fixture_count": 12
     },
     "botola_matches_added": [
       {
@@ -131,10 +131,66 @@
         "kickoff_utc": "2026-12-30T20:00:00+00:00",
         "broadcast_channel_confirmed": false,
         "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1938483",
+        "title": "Hassania Agadir vs Amal Tiznit - Botola Pro",
+        "kickoff_utc": "2027-01-02T14:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1938484",
+        "title": "Renaissance Zemamra vs Moghreb Tétouan - Botola Pro",
+        "kickoff_utc": "2027-01-02T18:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1938485",
+        "title": "Wydad Témara vs Difaâ El Jadida - Botola Pro",
+        "kickoff_utc": "2027-01-02T18:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1938486",
+        "title": "Ittihad Tanger vs CODM Meknès - Botola Pro",
+        "kickoff_utc": "2027-01-02T20:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1938480",
+        "title": "MAS Fès vs Union Touarga - Botola Pro",
+        "kickoff_utc": "2027-01-03T16:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1938479",
+        "title": "RS Berkane vs Wydad - Botola Pro",
+        "kickoff_utc": "2027-01-03T16:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1938481",
+        "title": "Raja vs Kawkab Marrakech - Botola Pro",
+        "kickoff_utc": "2027-01-03T18:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
+      },
+      {
+        "fixture_id": "ls:1938482",
+        "title": "FUS Rabat vs FAR Rabat - Botola Pro",
+        "kickoff_utc": "2027-01-03T20:00:00+00:00",
+        "broadcast_channel_confirmed": false,
+        "duration_minutes_estimated": 120
       }
     ],
     "overlapping_matches_not_assigned": [],
-    "smart_recurring_programmes": 118,
+    "smart_recurring_programmes": 113,
     "official_broadcast_claim": false
   },
   "status": "ESTIMATED_SCHEDULE_WITHOUT_CURRENT_OFFICIAL_GRID",
@@ -146,11 +202,11 @@
     "Arryadia_HD2",
     "Arryadia_HD3"
   ],
-  "smart_estimated_events": 121,
+  "smart_estimated_events": 122,
   "requested_window_hours": 168,
-  "output_events": 459,
+  "output_events": 460,
   "channel_counts": {
-    "Arryadia_HD": 121,
+    "Arryadia_HD": 122,
     "Arryadia_TNT": 0,
     "Arryadia_HD1": 0,
     "Arryadia_HD2": 169,
