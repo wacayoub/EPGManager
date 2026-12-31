@@ -1,28 +1,32 @@
 {
   "source": "alkass",
-  "generated_utc": "2026-12-30T06:39:48.459565+00:00",
+  "generated_utc": "2026-12-31T06:35:47.462318+00:00",
   "source_file": "alkass.xml.gz",
   "channels": 8,
-  "programmes": 355,
-  "future_programmes": 336,
+  "programmes": 315,
+  "future_programmes": 305,
   "channels_with_future_epg": 8,
   "channels_without_future_epg": [],
   "channels_with_shorter_than_24h": [],
-  "channels_with_internal_gap_over_90min": {},
+  "channels_with_internal_gap_over_90min": {
+    "AlkassOne.qa@SD": 150,
+    "AlkassSix.qa@SD": 150,
+    "AlkassThree.qa@SD": 150
+  },
   "channels_with_overlapping_programmes": {},
   "future_programmes_overlapping_previous": 0,
-  "future_programmes_without_description": 336,
+  "future_programmes_without_description": 305,
   "future_programmes_with_unavailable_description": 0,
   "future_programmes_with_placeholder_or_channel_title": 0,
   "suspected_placeholder_channels": [],
   "future_programmes_by_channel": {
-    "AlkassEight.qa@SD": 46,
+    "AlkassEight.qa@SD": 38,
     "AlkassFive.qa@SD": 40,
-    "AlkassFour.qa@SD": 46,
-    "AlkassOne.qa@SD": 44,
+    "AlkassFour.qa@SD": 41,
+    "AlkassOne.qa@SD": 36,
     "AlkassSeven.qa@SD": 40,
-    "AlkassSix.qa@SD": 40,
-    "AlkassThree.qa@SD": 40,
+    "AlkassSix.qa@SD": 35,
+    "AlkassThree.qa@SD": 35,
     "AlkassTwo.qa@SD": 40
   },
   "viewer_reported_recurring_programmes": 0,
@@ -38,5 +42,5 @@
   "occasional_event_channels_with_repeated_titles": [],
   "occasional_event_channels_are_not_continuous_tv": true,
   "invalid_dates": 0,
-  "quality_status": "PASS"
+  "quality_status": "WARN"
 }
